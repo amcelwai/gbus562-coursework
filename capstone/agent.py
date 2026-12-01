@@ -21,6 +21,7 @@ from pathlib import Path
 
 import anthropic
 
+import guardrail
 import tools
 from prompts import SYSTEM_PROMPT, user_message
 
@@ -161,6 +162,11 @@ def handle_email(email_text: str, include_approved: bool = True, model: str = MO
             raise RuntimeError(f"No draft after {MAX_TURNS} turns.")
     except Exception as exc:  # still log what the Claude calls cost
         error = f"{type(exc).__name__}: {exc}"
+
+    # Output guardrail (code, not prompt): block any add/move the calendar rules don't allow,
+    # before the draft is logged, returned, shown or approved.
+    if draft is not None:
+        draft = guardrail.check_draft(draft, as_of, include_approved)
 
     output = draft if draft is not None else {"error": error}
     write_log(email_text, output, model, in_tok, out_tok, seconds)

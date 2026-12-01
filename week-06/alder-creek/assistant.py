@@ -1,11 +1,11 @@
 """Alder Creek Heating & Cooling - service desk assistant.
 
 Sends a customer's service request to Claude, using the system prompt in
-alder-creek/assistant-prompt.txt followed by the service guide in
-alder-creek/service-guide.md, and returns Claude's JSON reply.
+assistant-prompt.txt followed by the service guide in service-guide.md
+(both in this folder), and returns Claude's JSON reply.
 
 Usage:
-    .venv/bin/python week-06/assistant.py --request "Our heat isn't working."
+    .venv/bin/python week-06/alder-creek/assistant.py --request "Our heat isn't working."
 
 The API key is read at runtime from the ANTHROPIC_API_KEY environment variable
 if set, otherwise from API-Key.txt in the folder above the repository. It is
@@ -21,8 +21,8 @@ from pathlib import Path
 import anthropic
 
 HERE = Path(__file__).resolve().parent
-DATA_DIR = HERE / "alder-creek"
-REPO_ROOT = HERE.parent
+DATA_DIR = HERE
+REPO_ROOT = HERE.parent.parent
 KEY_DIR = REPO_ROOT.parent  # the folder above the repository
 
 MODEL = "claude-opus-5-5"

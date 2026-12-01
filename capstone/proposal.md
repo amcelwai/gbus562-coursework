@@ -1,0 +1,4 @@
+Problem: Booking emails take me 5 to 10 minutes each, 30 to 40 times a week, and missed emails, double bookings, and wrong gyms or times on my calendar have cost me clients and reviews.
+Who uses it: Andrew McElwain, a part-time personal trainer with 15 clients across three Arlington gyms, every time a booking email arrives, about 30 to 40 times a week.
+Techniques: Agent, because each email needs different lookups (client record, recent sessions, availability, open slots) in a different order; Prompt engineering, because the system prompt carries my hours, travel buffers, notice and fee rules, tone, sign-off, and example replies.
+Human oversight: Approval required, because a wrong time, gym, or fee in a reply means a missed session or a lost client, so I approve every draft and calendar change before anything is sent or saved.

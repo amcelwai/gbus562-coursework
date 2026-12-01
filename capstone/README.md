@@ -20,7 +20,7 @@ Claude's tools: `find_client`, `get_recent_sessions`, `check_availability`, `fin
 
 ```
 capstone/
-├── app.py              Streamlit approval page (pick or paste an email, Draft, Edit, Approve, Reset)
+├── app.py              Streamlit page: Drafts view (pick or paste an email, Draft, Edit, Approve, Reset) and Calendar view (week grid)
 ├── agent.py            Loads the key, runs the Claude tool loop, writes runs/log.jsonl
 ├── tools.py            Calendar/client tools and apply_change (Approve only)
 ├── prompts.py          System prompt: rules, tone, examples
