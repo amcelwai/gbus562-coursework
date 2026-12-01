@@ -23,5 +23,5 @@ Passed: 8 of 8
 ## Reflection
 First evaluation: 6 of 8
 After the guardrail: 8 of 8
-Note: the jump from 6 to 8 came from answering T1 and T5 in eval-2 (they went unanswered in eval-1). The guardrail didn't trip in eval-2, because the tool's propose_change step already refuses invalid times; the guardrail is a second safety net, and I tested it separately on made-up drafts (Monday, outside hours, under 12 hours' notice, double booking, travel buffer), where it blocked every one.
+Note: the jump from 6 to 8 came from answering T1 and T5 in eval-2 (they went unanswered in eval-1). The guardrail didn't trip in eval-2, because the tool's propose_change step already refuses invalid times; the guardrail is a second safety net, and I tested it separately on made-up drafts in week-06/test_guardrail.py (Monday, outside hours, under 12 hours' notice, double booking, travel buffer), where it blocked every one.
 Next fix: None, I'd add a case where a client asks for a slot that's open on the calendar but breaks the travel buffer after a session at another gym, to test the buffer part of the guardrail.
