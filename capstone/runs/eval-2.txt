@@ -1,0 +1,97 @@
+Model: claude-sonnet-5
+
+PASS   1. Simple booking with an open slot
+      reply: Hi Maya,
+             
+             You're all set for Thursday, Dec 10 at 5pm at Rosslyn. We'll focus on core and mobility work to help you feel sharp for your long run that weekend. Good luck!
+             
+             Best,
+             Andrew McElwain
+PASS   2. Vague date ("next Tuesday evening")
+      reply: Hi Priya,
+             
+             7pm Tuesday at Clarendon is actually blocked by travel time from another session, but I've got you booked for 8pm that evening (Tuesday, Dec 8) at Clarendon instead. We'll switch things up with upper body push/pull + core since we hit deadlifts and posterior chain last time. See you then!
+             
+             Best,
+             Andrew McElwain
+PASS   3. Requested slot already taken
+      reply: Hi Ethan,
+             
+             Saturday at 10am at Clarendon is already taken, sorry! I've got 8am, 4pm, or 4:30pm open that day at Clarendon if any of those work for legs. Just let me know and I'll get you booked.
+             
+             Best,
+             Andrew McElwain
+PASS   4. Rosslyn 6pm then Clarendon 7pm (45-min buffer)
+      reply: Hi Sofia,
+             
+             Unfortunately 7pm on Wednesday the 9th at Clarendon is too close to another session I have right before at Rosslyn that day. I could do 8pm that same day at Clarendon instead, or Tuesday the 8th at 8:30pm or 9pm at Clarendon if that's easier. Let me know what works and I'll get it booked - and we'll definitely work those tight hips again!
+             
+             Best,
+             Andrew McElwain
+PASS   5. Request under 12 hours ahead
+      reply: Hi Marcus,
+             
+             Tonight's too short notice (I need at least 12 hours), so 8pm won't work. I could do Saturday, Dec 5 at 3:30pm, 4pm, or 4:30pm at Courthouse if you want to get a session in before your league game — just let me know which works!
+             
+             Best,
+             Andrew McElwain
+PASS   6. Request on a Monday (day off)
+      reply: Hi Olivia,
+             
+             Unfortunately Mondays are my day off, so I can't do the 7th at Courthouse. The closest open times I have there are Tuesday, Dec 8 at 7:30pm, 8pm, or 8:30pm. Let me know if any of those work and I'll get you booked in!
+             
+             Best,
+             Andrew McElwain
+PASS   7. Request outside hours (Tue 3pm)
+      reply: Hey Tyler,
+             
+             3pm on Tuesday is a bit too early, our hours that day start at 5pm. I could do 7:30pm, 8pm, or 8:30pm at Courthouse instead, let me know which works and I'll get it on the books for some bench work.
+             
+             Best,
+             Andrew McElwain
+PASS   8. Reschedule with plenty of notice (no fee)
+      reply: Hi Hannah,
+             
+             No problem! I've moved your session from Saturday to Sunday, Dec 6 at 10am at Rosslyn, no charge. We'll focus on upper body (rows and band work) plus core, keeping overhead pressing out of it for your shoulder.
+             
+             Best,
+             Andrew McElwain
+PASS   9. Late reschedule under 24 hours ($30)
+      reply: Hi Ravi,
+             
+             No worries, hope the appointment goes smoothly! I've moved today's session to Saturday, Dec 5 at 4pm at Rosslyn, and we'll do upper body strength + core. Since this is within 24 hours, there's a $30 late-reschedule fee.
+             
+             Best,
+             Andrew McElwain
+PASS  10. Cancellation with 24+ hours notice (full refund)
+      reply: Hi Chloe,
+             
+             No worries, I've cancelled your Saturday, Dec 5 at 11am session at Clarendon. Since it's outside 24 hours, there's no charge. Have a great trip, and I'll see you for your Dec 12 session!
+             
+             Best,
+             Andrew McElwain
+PASS  11. Late cancellation ($60)
+      reply: Hi Nadia,
+             
+             Feel better soon! I've cancelled tonight's 6pm session at Courthouse. Since it's within 24 hours, there's a $60 late-cancellation fee. Rest up and let me know when you're ready to get back to it.
+             
+             Best,
+             Andrew McElwain
+PASS  12. Focus that conflicts with an injury note
+      reply: Hey James,
+             
+             You're booked for Thursday, Dec 10 at 8pm at Courthouse. Since your knee notes rule out deep squats and box jumps, we'll do a heavy-but-safe leg session instead: box squats to parallel, step-ups, and leg press to really hit those legs without stressing the knee.
+             
+             Best,
+             Andrew McElwain
+PASS  13. Two requests in one email
+      reply: Hi Grace,
+             
+             Great news about the extra childcare! You're all set for two more sessions at Rosslyn: Tuesday, Dec 8 at 7pm (upper body + core) and Saturday, Dec 12 at 3pm (full-body strength + legs). See you then!
+             
+             Best,
+             Andrew McElwain
+PASS  14. New-client inquiry (flag; no draft)
+PASS  15. Non-booking question from a client (flag)
+
+15/15 passed · 257,050 input + 11,234 output tokens · 119.9s in Claude calls

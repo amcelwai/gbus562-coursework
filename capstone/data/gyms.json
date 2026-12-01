@@ -1,0 +1,32 @@
+{
+  "timezone": "America/New_York",
+  "session_minutes": 60,
+  "session_price": 120,
+  "gyms": {
+    "rosslyn": {"name": "Ironleaf Fitness Rosslyn", "neighborhood": "Rosslyn", "address": "100 Example St, Arlington, VA (fictional)"},
+    "courthouse": {"name": "Summit Strength Courthouse", "neighborhood": "Courthouse", "address": "200 Example St, Arlington, VA (fictional)"},
+    "clarendon": {"name": "Forge Athletic Clarendon", "neighborhood": "Clarendon", "address": "300 Example St, Arlington, VA (fictional)"}
+  },
+  "hours": {
+    "Monday": null,
+    "Tuesday": {"open": "17:00", "last_start": "21:00", "close": "22:00"},
+    "Wednesday": {"open": "17:00", "last_start": "21:00", "close": "22:00"},
+    "Thursday": {"open": "17:00", "last_start": "21:00", "close": "22:00"},
+    "Friday": {"open": "17:00", "last_start": "21:00", "close": "22:00"},
+    "Saturday": {"open": "08:00", "last_start": "19:00", "close": "20:00"},
+    "Sunday": {"open": "08:00", "last_start": "19:00", "close": "20:00"}
+  },
+  "travel_buffer_minutes": {
+    "rosslyn|courthouse": 30,
+    "courthouse|clarendon": 30,
+    "rosslyn|clarendon": 45
+  },
+  "rules": {
+    "booking_notice_hours": 12,
+    "start_minutes_allowed": [0, 30],
+    "cancel_free_hours": 24,
+    "cancel_late_fee": 60,
+    "reschedule_free_hours": 24,
+    "reschedule_late_fee": 30
+  }
+}

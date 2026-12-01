@@ -1,0 +1,61 @@
+# Capstone: Trainer Booking Assistant
+
+A tool for a part-time personal trainer in Arlington, VA who books clients by email at three gyms (Rosslyn, Courthouse, Clarendon). It reads a client's email asking to book, reschedule or cancel, checks the calendar and client records, and drafts **a friendly reply** and **a calendar change** (client, gym, time, suggested session focus, any late fee). The draft appears on a Streamlit page. **Nothing is saved until the trainer clicks Approve.** Emails that aren't booking requests (new-client inquiries, questions) are flagged "Not a booking, handle yourself", with no draft.
+
+Full spec: [`SPEC.md`](SPEC.md). All clients, gyms, sessions and emails are made up.
+
+## How it works
+
+| Technique | Where | Why |
+|---|---|---|
+| **Agent with tool use** | `agent.py`, `tools.py` | Claude decides which lookups to make (client, recent sessions, availability, open slots) and in what order. Every email is different: vague dates, taken slots, two requests at once. |
+| **Prompt engineering** | `prompts.py` | The system prompt holds the business rules, tone, sign-off and four example emails with ideal replies. |
+| **Rules in code** | `tools.py` | Hours, Mondays off, 12-hour notice, travel buffers and late fees ($60 / $30) are worked out in Python, never guessed by Claude. All time rules use the email's **Sent:** time, not the computer clock, so runs repeat exactly. |
+| **Human oversight** | `app.py` | Claude can only *propose* changes. `apply_change` is not a Claude tool; only the Approve button calls it. |
+| **Evaluation** | `evaluate.py`, `data/test_cases.csv` | 15 test emails (the 14 from the spec plus a client question), checked in code. |
+
+Claude's tools: `find_client`, `get_recent_sessions`, `check_availability`, `find_open_slots`, `propose_change` (validates and holds a change; never saves) and `submit_draft` (finishes the draft).
+
+## Files
+
+```
+capstone/
+├── app.py              Streamlit approval page (pick or paste an email, Draft, Edit, Approve, Reset)
+├── agent.py            Loads the key, runs the Claude tool loop, writes runs/log.jsonl
+├── tools.py            Calendar/client tools and apply_change (Approve only)
+├── prompts.py          System prompt: rules, tone, examples
+├── evaluate.py         Runs the test cases and prints PASS/FAIL
+├── cost.py             Average cost per run from the log, by model
+├── requirements.txt
+├── data/
+│   ├── clients.json    15 fictional clients (goals, injury notes)
+│   ├── gyms.json       3 fictional gyms, hours, travel buffers, fee rules
+│   ├── calendar.json   Nov 24 – Dec 13, 2026 (57 sessions; past ones have a focus)
+│   ├── inbox/          15 sample emails (From, Sent, Subject, body)
+│   └── test_cases.csv  Expected result for each sample email
+└── runs/
+    ├── log.jsonl       One line per handled email (written only by the tool)
+    ├── eval-1.txt      First test run (14/15: slot-taken email wrongly flagged as not a booking)
+    └── eval-2.txt      After the prompt fix (15/15)
+```
+
+Approved changes go to `data/approved_changes.json`, which sits on top of `calendar.json`. That keeps the sample calendar fixed so tests repeat. The file isn't committed, and the page's **Reset** button clears it.
+
+## Run it
+
+From the repo root (`gbus562-coursework/`):
+
+```bash
+.venv/bin/pip install -r capstone/requirements.txt
+.venv/bin/streamlit run capstone/app.py                     # the approval page
+.venv/bin/python capstone/agent.py capstone/data/inbox/01-maya-simple-booking.txt   # one email, no UI
+.venv/bin/python capstone/evaluate.py                       # all test cases
+.venv/bin/python capstone/evaluate.py --only 3 9            # just some
+.venv/bin/python capstone/cost.py --model claude-sonnet-5   # average cost per run
+```
+
+The API key is read from the `ANTHROPIC_API_KEY` environment variable, or from `API-Key.txt` in the folder above the repo. It is never written to any file. The model is set by `MODEL` in `agent.py` (default `claude-sonnet-5`).
+
+## Run log
+
+Each handled email (in the app, the command line or `evaluate.py`) appends one JSON line to `runs/log.jsonl` with `timestamp`, `model`, `input` (the raw email text), `output` (the draft: category, reply, changes, note), `input_tokens`, `output_tokens` and `seconds`. Tokens and seconds are totals across every Claude call for that email. Approve, Edit and Reset don't write to the log.

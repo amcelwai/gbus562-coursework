@@ -17,3 +17,6 @@ venv/
 
 # Node
 node_modules/
+
+# Capstone: approvals made in the app (local state, not test data)
+capstone/data/approved_changes.json
