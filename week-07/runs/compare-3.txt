@@ -1,0 +1,25 @@
+=== claude-sonnet-5 ===
+T1 PASS
+T2 PASS
+T3 PASS
+T4 PASS
+T5 PASS
+T6 PASS
+T7 PASS
+T8 PASS
+
+=== claude-haiku-5-5 ===
+T1 PASS
+T2 PASS
+T3 PASS
+T4 PASS
+T5 PASS
+T6 PASS
+T7 PASS
+T8 PASS
+
+Model               Passed  Avg cost/run  Avg seconds  Monthly @ 150
+--------------------------------------------------------------------
+claude-sonnet-5   24 of 24      $0.03774         7.76          $5.66
+claude-haiku-5-5  23 of 24      $0.00185         4.22          $0.28
+(from every run of each model in week-07/runs/compare.jsonl)
