@@ -117,6 +117,40 @@ def draft_all_dialog(ids: list[str]) -> None:
         done(f"Drafted {n - failed} of {n}." + (f" {failed} failed: open them to try again." if failed else ""))
 
 
+@st.dialog("Approve all pending drafts", width="medium")
+def approve_all_dialog(ids: list[str]) -> None:
+    records = approvals.load()
+    ready, skip = approvals.approve_all_plan(ids)
+    n = len(ready)
+    if ready:
+        st.write(f"This sends **{n}** repl{'ies' if n != 1 else 'y'} exactly as drafted and saves "
+                 "their calendar changes. Each one is checked against the calendar again first.")
+        for eid in ready:
+            e = email_service.get_email(eid)
+            changes = records[eid].get("changes", [])
+            what = " · ".join(f"{c['action'].title()} {tools.nice_time(tools.parse_time(c['start']))}"
+                              for c in changes) or "Reply only"
+            st.markdown(f"- **{ui.md_escape(e.from_name)}** · {ui.md_escape(e.subject)}: {what}")
+    else:
+        st.info("None of the pending drafts can be sent without your review.", icon=":material/info:")
+    if skip:
+        st.markdown("**Left for you to review**")
+        for eid, reason in skip.items():
+            e = email_service.get_email(eid)
+            st.markdown(f"- **{ui.md_escape(e.from_name)}** · {ui.md_escape(e.subject)}: "
+                        f":red[{ui.md_escape(reason)}]")
+    with st.container(horizontal=True):
+        go = st.button(f"Approve & send {n}", type="primary", icon=":material/done_all:",
+                       disabled=not ready, key="approve-all-go")
+        if st.button("Not now", type="tertiary", key="approve-all-cancel"):
+            st.rerun()
+    if go:
+        with st.spinner("Sending…"):
+            sent, skipped = approvals.approve_all(ready)
+        done(f"Approved and sent {len(sent)}." +
+             (f" {len(skipped)} left pending for you to review." if skipped or skip else ""))
+
+
 @st.dialog("Simulate incoming email", width="medium")
 def simulate_dialog() -> None:
     st.caption("Saves a new email to the inbox in the same format as the samples. It isn't drafted until "
@@ -197,6 +231,17 @@ def pending_panel(e: email_service.Email, rec: dict) -> None:
     edit_key = f"editing-{e.id}-{rev}"
     editing = st.session_state.get(edit_key, False)
 
+    if rec.get("redraft_error"):
+        st.error(claude_error(rec["redraft_error"]), title="Redraft failed: the earlier draft is still here",
+                 icon=":material/cloud_off:")
+    if history := rec.get("history"):
+        last = history[-1]
+        st.info(f"This is a new draft. The earlier one was replaced because: {last['replaced_because']}",
+                title="Redrafted with an alternate", icon=":material/autorenew:")
+        with st.expander(f"Earlier draft{'s' * (len(history) != 1)} ({len(history)})"):
+            for h in reversed(history):
+                st.caption(f"Drafted {h['drafted_at'] or 'earlier'} · replaced {h['replaced_at']}")
+                st.text(h["reply"])
     if rec.get("blocked"):
         st.error(f"{note}\n\nWrite a reply yourself and use Edit then send, or reject it.",
                  title="The guardrail blocked this draft", icon=":material/gpp_bad:")
@@ -216,7 +261,20 @@ def pending_panel(e: email_service.Email, rec: dict) -> None:
     if check.errors:
         st.error("\n".join(f"- {x}" for x in check.errors), title="Not available any more",
                  icon=":material/event_busy:")
-        st.caption("The calendar changed after this draft was written. Edit the time, or reject it.")
+        st.caption("The calendar changed after this draft was written. Ask Claude for a new draft with "
+                   "another time, edit the time yourself, or reject it.")
+        if not editing and st.button("Redraft with another time", type="primary", icon=":material/autorenew:",
+                                     key=f"redraft-alt-{e.id}",
+                                     help="Claude checks the current calendar and writes a new reply with an "
+                                          "alternate. This calls Claude and adds a line to the run log."):
+            with st.spinner("Redrafting… Claude is checking the calendar for another time."):
+                new = approvals.redraft(e, check.errors[0])
+            if new.get("redraft_error"):
+                st.session_state.appr_toast = None
+                ui.mark_seen()
+                st.rerun()
+            done("New draft ready." if approvals.status_of(new) == "pending" else
+                 "Redrafted: Claude flagged it as not a booking.")
     confirm = False
     if check.warnings:
         st.warning("\n".join(f"- {x}" for x in check.warnings), title="Check these before sending",
@@ -299,9 +357,20 @@ def detail(e: email_service.Email, rec: dict | None) -> None:
                 run_draft(e)
             st.caption("Drafting calls Claude (it costs money) and adds a line to the run log.")
         elif status == "not_booking":
-            st.warning(rec.get("reason") or "Not a booking request.", title="Not a booking: handle yourself",
-                       icon=":material/flag:")
-            st.caption("No reply was drafted.")
+            who = "New customer" if approvals.is_new_customer(e) else "Not a booking"
+            st.warning(rec.get("reason") or "Not a booking request.", title=f"{who}: handle yourself",
+                       icon=":material/person_add:" if who == "New customer" else ":material/flag:")
+            st.caption("No reply was drafted. Reply from your own email, then mark it as handled.")
+            if rec.get("handled_at"):
+                when = datetime.fromisoformat(rec["handled_at"]).strftime("%b %-d at %-I:%M %p")
+                with st.container(horizontal=True, vertical_alignment="center"):
+                    st.badge(f"Handled {when}", color="green", icon=":material/check:")
+                    if st.button("Undo", type="tertiary", key=f"unhandle-{e.id}"):
+                        approvals.mark_handled(e.id, False)
+                        done("Moved back to your to-do list.")
+            elif st.button("Mark as handled", type="primary", icon=":material/task_alt:", key=f"handle-{e.id}"):
+                approvals.mark_handled(e.id)
+                done(f"Marked {e.from_name}'s email as handled.")
         elif status == "pending":
             pending_panel(e, rec)
         elif status in ("approved", "edited_sent"):
@@ -348,6 +417,7 @@ emails = email_service.list_inbox()
 records = approvals.load()
 statuses = {e.id: approvals.status_of(records.get(e.id)) for e in emails}
 new_ids = [eid for eid, s in statuses.items() if s == "new"]
+pending_ids = [eid for eid, s in statuses.items() if s == "pending"]
 
 with st.container(horizontal=True, vertical_alignment="center"):
     st.segmented_control("Show", list(FILTERS), key="appr_filter", required=True, persist_state="session",
@@ -356,6 +426,9 @@ with st.container(horizontal=True, vertical_alignment="center"):
     st.button(f"Draft all new ({len(new_ids)})", icon=":material/auto_awesome:", type="primary",
               disabled=not new_ids, key="draft-all",
               on_click=lambda: st.session_state.update(appr_dialog=("draft_all", None)))
+    st.button(f"Approve all pending ({len(pending_ids)})", icon=":material/done_all:",
+              disabled=not pending_ids, key="approve-all",
+              on_click=lambda: st.session_state.update(appr_dialog=("approve_all", None)))
     st.button("Simulate incoming email", icon=":material/forward_to_inbox:", key="simulate",
               on_click=lambda: st.session_state.update(appr_dialog=("simulate", None)))
 
@@ -391,6 +464,9 @@ with left:
             st.caption(sent_label(e))
             if status == "not_booking" and rec.get("reason"):
                 st.caption(rec["reason"])
+            if status == "not_booking":
+                st.caption(":green[:material/check: Handled]" if rec.get("handled_at") else
+                           ("New customer · to do" if approvals.is_new_customer(e) else "To do"))
             if status == "new" and rec.get("last_error"):
                 st.caption(":red[Last draft failed. Open it to try again.]")
 
@@ -408,6 +484,8 @@ if pending_dialog := st.session_state.pop("appr_dialog", None):
     kind, arg = pending_dialog
     if kind == "draft_all":
         draft_all_dialog(new_ids)
+    elif kind == "approve_all":
+        approve_all_dialog(pending_ids)
     elif kind == "simulate":
         simulate_dialog()
     elif kind == "reject":

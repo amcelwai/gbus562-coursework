@@ -22,15 +22,18 @@ Claude's tools: `find_client`, `get_recent_sessions`, `check_availability`, `fin
 capstone/
 ├── app.py              Streamlit entry point: sidebar navigation, theme, live refresh
 ├── app_pages/
-│   ├── dashboard.py    Home page: today's sessions, pending approvals, AI spend this week
+│   ├── dashboard.py    Home page: key numbers vs last week/month, needs attention, today's timeline,
+│   │                   sessions chart, recent activity, business snapshot, AI assistant stats.
+│   │                   Needs attention also lists new customers and non-booking emails until marked handled
 │   ├── calendar.py     Month / week / day views; add, edit, reschedule, cancel by hand
-│   ├── approvals.py    Inbox with statuses, Draft / Draft all new (Claude), Approve & send,
+│   ├── approvals.py    Inbox with statuses, Draft / Draft all new (Claude), Approve & send, Approve all pending,
 │                       Edit then send, Reject, Simulate incoming email, Sent folder
 │   ├── activity.py     AI Activity: every Claude call, totals, cost, full request/response
 │   └── settings.py     Model, token prices, API key status, Reset test data
 ├── approvals.py        Draft statuses, re-check at approval time, approve / reject, Reset
 ├── email_service.py    All inbox reading and "sending" (swap this file to connect Gmail)
 ├── activity.py         Reads runs/calls.jsonl and adds up calls, tokens and cost
+├── dashboard_data.py   Works out every Dashboard number from the data files (no UI code)
 ├── settings.py         Model choice and the token prices entered in Settings
 ├── ui.py               Shared card styles, gym colors, live refresh
 ├── calendar_store.py   Manual calendar edits (blocks clashes, warns outside hours)

@@ -77,12 +77,12 @@ def trigger_for(email: email_service.Email, batch: bool = False) -> str:
     return f"{'Draft all new' if batch else 'Draft'}: {email.id}"
 
 
-def draft(email: email_service.Email, batch: bool = False) -> dict:
+def draft(email: email_service.Email, batch: bool = False, trigger: str | None = None) -> dict:
     """Draft one email with Claude. Writes one run-log line. Never saves a calendar change."""
     from agent import handle_email   # imported here so pages that never draft don't load the SDK
 
     try:
-        result = handle_email(email.text, model=settings.model(), trigger=trigger_for(email, batch))
+        result = handle_email(email.text, model=settings.model(), trigger=trigger or trigger_for(email, batch))
     except ValueError as exc:         # bad Sent: line, caught before any Claude call
         return _update(email.id, status="new", last_error=str(exc), error_kind="email")
     except RuntimeError as exc:       # e.g. no API key found, before any Claude call
@@ -97,7 +97,41 @@ def draft(email: email_service.Email, batch: bool = False) -> dict:
         email.id, status=status, result=result, reply=d.get("reply", ""),
         changes=d.get("changes", []), reason=d.get("note_for_andrew", "") if status == "not_booking" else "",
         blocked=d["category"] == "blocked", drafted_at=datetime.now().isoformat(timespec="seconds"),
-        last_error=None, error_kind=None)
+        last_error=None, error_kind=None, handled_at=None)
+
+
+def is_new_customer(email: email_service.Email) -> bool:
+    """The sender isn't in clients.json (matched by email address)."""
+    sender = email.from_email.strip().lower()
+    return not any((c.get("email") or "").strip().lower() == sender for c in tools.CLIENTS)
+
+
+def mark_handled(email_id: str, handled: bool = True) -> dict:
+    """For a 'Not a booking' email: Andrew has dealt with it himself (or undoes that)."""
+    if status_of(load().get(email_id)) != "not_booking":
+        raise ValueError("Only 'Not a booking' emails can be marked as handled.")
+    return _update(email_id, handled_at=datetime.now().isoformat(timespec="seconds") if handled else None)
+
+
+def redraft(email: email_service.Email, reason: str) -> dict:
+    """Ask Claude for a new draft because the old one no longer fits the calendar.
+
+    Claude gets the same raw email (so the run log's "input" stays the email text)
+    and checks the live calendar, where the old slot is now taken, so it offers an
+    alternate. The old draft is kept in the record's history. If the new draft
+    fails, the old one stays pending with the error shown.
+    """
+    old = load().get(email.id) or {}
+    if status_of(old) != "pending":
+        raise ValueError("This email isn't waiting for approval.")
+    snapshot = {"reply": old.get("reply", ""), "changes": old.get("changes", []),
+                "drafted_at": old.get("drafted_at"), "replaced_because": reason,
+                "replaced_at": datetime.now().isoformat(timespec="seconds")}
+    record = draft(email, trigger=f"Redraft (no longer available): {email.id}")
+    if record.get("last_error"):
+        return _update(email.id, status="pending", redraft_error=record["last_error"],
+                       last_error=None, error_kind=None)
+    return _update(email.id, history=(old.get("history") or []) + [snapshot], redraft_error=None)
 
 
 # ------------------------------------------------------------------ approving (no Claude)
@@ -112,17 +146,18 @@ class Recheck:
         return not self.errors
 
 
-def recheck(record: dict, changes: list[dict]) -> Recheck:
+def recheck(record: dict, changes: list[dict], earlier: list[dict] | None = None) -> Recheck:
     """Check the calendar again right now (it may have changed since the draft).
 
     Time rules still use the email's Sent time, never the computer clock.
     Clashes and missing sessions block; hours and notice problems (only possible
-    after an edit) are warnings Andrew can confirm.
+    after an edit) are warnings Andrew can confirm. `earlier` holds changes
+    from drafts approved before this one in the same batch (preview only).
     """
     out = Recheck()
     as_of = tools.parse_time(record["result"]["as_of"])
-    ctx = tools.Context(as_of=as_of)
-    live = {s["id"]: s for s in tools.load_sessions()}
+    ctx = tools.Context(as_of=as_of, proposals=list(earlier or []))
+    live = {s["id"]: s for s in ctx.sessions()}
 
     for ch in changes:
         who = ch["client_name"]
@@ -175,6 +210,60 @@ def approve(email_id: str, reply: str, changes: list[dict], edited: bool, confir
     edited = edited or reply.strip() != (record.get("reply") or "").strip()
     return _update(email_id, status="edited_sent" if edited else "approved", sent_id=message["id"],
                    final_reply=reply.strip(), applied=saved, sessions=links, approved_at=message["sent_at"])
+
+
+def approval_skip_reason(record: dict, earlier: list[dict] | None = None) -> str | None:
+    """Why Approve all would skip this draft (None = safe to send as drafted)."""
+    if record.get("blocked"):
+        return "Guardrail blocked the draft"
+    if not (record.get("reply") or "").strip():
+        return "The reply is empty"
+    check = recheck(record, record.get("changes", []), earlier)
+    if check.errors:
+        return " ".join(check.errors)
+    if check.warnings:
+        return "Needs your confirmation: " + " ".join(check.warnings)
+    return None
+
+
+def approve_all_plan(email_ids: list[str]) -> tuple[list[str], dict[str, str]]:
+    """Preview Approve all without saving anything: check the drafts in order,
+    each against the calendar plus the changes of the ones before it."""
+    records = load()
+    ready, skipped, earlier = [], {}, []
+    for email_id in email_ids:
+        reason = approval_skip_reason(records[email_id], earlier)
+        if reason:
+            skipped[email_id] = reason
+        else:
+            ready.append(email_id)
+            earlier += records[email_id].get("changes", [])
+    return ready, skipped
+
+
+def approve_all(email_ids: list[str]) -> tuple[list[str], dict[str, str]]:
+    """Approve each pending draft as drafted, one at a time.
+
+    Each one is re-checked against the live calendar just before it's sent, so
+    an earlier approval in the same batch can't be double-booked by a later one.
+    Returns (approved ids, {skipped id: reason}).
+    """
+    approved, skipped = [], {}
+    for email_id in email_ids:
+        record = load().get(email_id)
+        if status_of(record) != "pending":
+            skipped[email_id] = "No longer waiting for approval"
+            continue
+        reason = approval_skip_reason(record)
+        if reason:
+            skipped[email_id] = reason
+            continue
+        try:
+            approve(email_id, record["reply"], record.get("changes", []), edited=False)
+            approved.append(email_id)
+        except ValueError as err:
+            skipped[email_id] = str(err)
+    return approved, skipped
 
 
 def reject(email_id: str) -> dict:

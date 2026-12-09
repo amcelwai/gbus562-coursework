@@ -68,7 +68,7 @@ h3 {{ font-size: 1.125rem !important; font-weight: 600 !important; }}
 {gym_rules}
 [class*="st-key-sess-"][class*="-cancelled"] {{ border-left-color: {RED} !important; opacity: 0.75; }}
 [class*="st-key-mail-"], [class*="st-key-sent-"], [class*="st-key-chg-"], [class*="st-key-stat-"],
-[class*="st-key-call-detail"] {{
+[class*="st-key-call-detail"], [class*="st-key-panel-"] {{
   background: #FFFFFF; border-radius: 0.75rem !important;
 }}
 [class*="st-key-mail-"][class*="-selected"] {{ border: 2px solid #16A34A !important; }}
