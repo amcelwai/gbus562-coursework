@@ -11,7 +11,7 @@ Full spec: [`SPEC.md`](SPEC.md). All clients, gyms, sessions and emails are made
 | **Agent with tool use** | `agent.py`, `tools.py` | Claude decides which lookups to make (client, recent sessions, availability, open slots) and in what order. Every email is different: vague dates, taken slots, two requests at once. |
 | **Prompt engineering** | `prompts.py` | The system prompt holds the business rules, tone, sign-off and four example emails with ideal replies. |
 | **Rules in code** | `tools.py` | Hours, Mondays off, 12-hour notice, travel buffers and late fees ($60 / $30) are worked out in Python, never guessed by Claude. All time rules use the email's **Sent:** time, not the computer clock, so runs repeat exactly. |
-| **Human oversight** | `app_pages/drafts.py` | Claude can only *propose* changes. `apply_change` is not a Claude tool; only the Approve button calls it. |
+| **Human oversight** | `approvals.py`, `app_pages/approvals.py` | Claude can only *propose* changes. `apply_change` is not a Claude tool; only Approve & send / Edit then send call it, after checking the calendar again at that moment. |
 | **Evaluation** | `evaluate.py`, `data/test_cases.csv` | 15 test emails (the 14 from the spec plus a client question), checked in code. |
 
 Claude's tools: `find_client`, `get_recent_sessions`, `check_availability`, `find_open_slots`, `propose_change` (validates and holds a change; never saves) and `submit_draft` (finishes the draft).
@@ -23,7 +23,10 @@ capstone/
 ├── app.py              Streamlit entry point: sidebar navigation, theme, live refresh
 ├── app_pages/
 │   ├── calendar.py     Month / week / day views; add, edit, reschedule, cancel by hand; Reset
-│   └── drafts.py       Pick or paste an email, Draft (Claude), Edit, Approve
+│   └── approvals.py    Inbox with statuses, Draft / Draft all new (Claude), Approve & send,
+│                       Edit then send, Reject, Simulate incoming email, Sent folder
+├── approvals.py        Draft statuses, re-check at approval time, approve / reject, Reset
+├── email_service.py    All inbox reading and "sending" (swap this file to connect Gmail)
 ├── ui.py               Shared card styles, gym colors, live refresh
 ├── calendar_store.py   Manual calendar edits (blocks clashes, warns outside hours)
 ├── .streamlit/config.toml  Theme (primary green #16A34A)
@@ -38,7 +41,9 @@ capstone/
 │   ├── gyms.json       3 fictional gyms, hours, travel buffers, fee rules
 │   ├── calendar_original.json  The fixed starting calendar: Nov 24 – Dec 13, 2026 (57 sessions)
 │   ├── calendar.json   The live calendar (approvals and manual edits); Reset copies the original back
-│   ├── inbox/          15 sample emails (From, Sent, Subject, body)
+│   ├── inbox/          15 sample emails (From, Sent, Subject, body); simulated emails are saved here too
+│   ├── approvals.json  Approval statuses (local, not committed; Reset clears it)
+│   ├── sent.json       The Sent folder (local, not committed; Reset clears it)
 │   └── test_cases.csv  Expected result for each sample email
 └── runs/
     ├── log.jsonl       One line per handled email (written only by the tool)

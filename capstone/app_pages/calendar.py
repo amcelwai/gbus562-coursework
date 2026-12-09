@@ -12,6 +12,7 @@ from html import escape
 
 import streamlit as st
 
+import approvals
 import calendar_store
 import tools
 import ui
@@ -185,12 +186,12 @@ def finish(message: str) -> None:
 
 @st.dialog("Reset test data")
 def reset_dialog() -> None:
-    st.write("This puts the calendar back to calendar_original.json. "
-             "Run logs are not touched.")
+    st.write("This puts the calendar back to calendar_original.json and clears approval statuses "
+             "and the Sent folder. The run logs are not touched.")
     with st.container(horizontal=True):
         if st.button("Reset", type="primary", icon=":material/restart_alt:", key="reset-yes"):
-            tools.reset_calendar()
-            st.session_state.cal_toast = "Calendar reset to the original."
+            approvals.reset_test_data()
+            st.session_state.cal_toast = "Test data reset."
             ui.mark_seen()
             st.rerun()
         if st.button("Keep my changes", type="tertiary", key="reset-no"):

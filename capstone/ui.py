@@ -14,7 +14,15 @@ GYM_COLORS = {g: info["color"] for g, info in tools.GYM_INFO["gyms"].items()}
 RED = "#DC2626"
 
 # Files whose changes should show up without reloading the page.
-WATCHED_FILES = [tools.CALENDAR_FILE]
+WATCHED_FILES = [tools.CALENDAR_FILE, tools.DATA_DIR / "approvals.json", tools.DATA_DIR / "sent.json",
+                 tools.DATA_DIR / "inbox"]
+
+
+def md_escape(text: str) -> str:
+    """Escape Markdown so names and subjects show as plain text."""
+    for ch in "\\`*_{}[]<>()#+-.!|$~:":
+        text = text.replace(ch, "\\" + ch)
+    return text
 
 
 def gym_label(gym: str) -> str:
@@ -36,6 +44,9 @@ def inject_css() -> None:
     gym_rules = "\n".join(
         f'[class*="st-key-sess-{g}-"] {{ border-left: 4px solid {c} !important; }}'
         for g, c in GYM_COLORS.items())
+    chg_rules = "\n".join(
+        f'[class*="st-key-chg-{g}-"] {{ border-left: 4px solid {c} !important; }}'
+        for g, c in GYM_COLORS.items())
     st.html(f"""<style>
 :root {{ --space: 0.25rem; }}
 h1 {{ font-size: 1.75rem !important; font-weight: 700 !important; }}
@@ -49,6 +60,12 @@ h3 {{ font-size: 1.125rem !important; font-weight: 600 !important; }}
 {gym_rules}
 [class*="st-key-sess-"][class*="-cancelled"] {{ border-left-color: {RED} !important; opacity: 0.75; }}
 [class*="st-key-sess-"] p {{ margin-bottom: 0; }}
+[class*="st-key-mail-"], [class*="st-key-sent-"], [class*="st-key-chg-"] {{
+  background: #FFFFFF; border-radius: 0.75rem !important; gap: calc(var(--space) * 2) !important;
+}}
+[class*="st-key-mail-"][class*="-selected"] {{ border: 2px solid #16A34A !important; }}
+[class*="st-key-chg-cancel-"] {{ border-left: 4px solid {RED} !important; }}
+{chg_rules}
 </style>""")
 
 
