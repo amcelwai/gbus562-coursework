@@ -1,2 +1,2 @@
 anthropic>=2.7.0
-streamlit>=1.40
+streamlit>=1.67

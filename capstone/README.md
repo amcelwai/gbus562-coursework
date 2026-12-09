@@ -22,8 +22,9 @@ Claude's tools: `find_client`, `get_recent_sessions`, `check_availability`, `fin
 capstone/
 ├── app.py              Streamlit entry point: sidebar navigation, theme, live refresh
 ├── app_pages/
+│   ├── dashboard.py    Home page: today's sessions, pending approvals, AI spend this week
 │   ├── calendar.py     Month / week / day views; add, edit, reschedule, cancel by hand
-│   └── approvals.py    Inbox with statuses, Draft / Draft all new (Claude), Approve & send,
+│   ├── approvals.py    Inbox with statuses, Draft / Draft all new (Claude), Approve & send,
 │                       Edit then send, Reject, Simulate incoming email, Sent folder
 │   ├── activity.py     AI Activity: every Claude call, totals, cost, full request/response
 │   └── settings.py     Model, token prices, API key status, Reset test data
@@ -65,14 +66,25 @@ From the repo root (`gbus562-coursework/`):
 
 ```bash
 .venv/bin/pip install -r capstone/requirements.txt
-.venv/bin/streamlit run capstone/app.py                     # the approval page
+.venv/bin/streamlit run capstone/app.py                     # the app (opens on the Dashboard)
 .venv/bin/python capstone/agent.py capstone/data/inbox/01-maya-simple-booking.txt   # one email, no UI
 .venv/bin/python capstone/evaluate.py                       # all test cases
 .venv/bin/python capstone/evaluate.py --only 3 9            # just some
 .venv/bin/python capstone/cost.py --model claude-sonnet-5   # average cost per run
 ```
 
-The API key is read from the `ANTHROPIC_API_KEY` environment variable, or from `API-Key.txt` in the folder above the repo. It is never written to any file. The model is set by `MODEL` in `agent.py` (default `claude-sonnet-5`).
+The API key is read from the `ANTHROPIC_API_KEY` environment variable, or from `API-Key.txt` in the folder above the repo. It is never written to any file. In the app the model is chosen on the Settings page (default `claude-sonnet-5`); the command-line tools use `MODEL` in `agent.py`.
+
+No packages were added for the app: it uses only what is in `requirements.txt` (`anthropic` and `streamlit`; pandas comes with Streamlit). The Streamlit minimum is now 1.67, the version the app was built and tested on.
+
+### Try the full flow
+
+1. **Approvals** → open an email (or **Simulate incoming email**) → **Draft reply**. Claude checks the calendar and drafts a reply.
+2. Check or edit the reply and the proposed change → **Approve & send**. The availability is checked again first.
+3. The reply is in **Sent**, the session is on the **Calendar** with an *Approved* badge, the calls and their cost are in **AI Activity**, and there is one new line in `runs/log.jsonl`.
+4. **Settings → Reset test data** puts the calendar back and clears statuses and Sent (the logs stay).
+
+Open the app in two tabs: a change in one shows up in the other within about 3 seconds.
 
 ## Run log
 

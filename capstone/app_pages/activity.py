@@ -38,7 +38,7 @@ with st.container(horizontal=True):
     every = activity.totals(calls, prefs)
     with st.container(border=True, key="stat-avg"):
         costed_drafts = every.drafts if not every.uncosted else None
-        st.metric("Average per drafted email",
+        st.metric("Per drafted email",
                   ui.money(every.cost / every.drafts) if every.drafts and costed_drafts else "–")
         st.caption(f"Across {every.drafts} draft{'s' * (every.drafts != 1)} and {every.calls} calls  \n"
                    + (f"{every.calls / every.drafts:.1f} calls per draft" if every.drafts else "No drafts yet"))
@@ -64,12 +64,12 @@ shown = sorted(shown, key=lambda c: c["timestamp"], reverse=True)
 table = pd.DataFrame([{
     "Time": c["local_time"],
     "Trigger": c.get("trigger", ""),
+    "Cost": activity.call_cost(c, prefs),
     "Model": c["model"],
     "Turn": c.get("turn"),
     "Input tokens": c.get("input_tokens", 0),
     "Output tokens": c.get("output_tokens", 0),
     "Latency (s)": c.get("latency_seconds"),
-    "Cost": activity.call_cost(c, prefs),
     "Status": "Error" if c.get("error") else "OK",
     "Request id": c["request_id"],
     "Log line": c.get("log_line"),

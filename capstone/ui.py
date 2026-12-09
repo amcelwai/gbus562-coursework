@@ -61,15 +61,15 @@ h2 {{ font-size: 1.375rem !important; font-weight: 600 !important; }}
 h3 {{ font-size: 1.125rem !important; font-weight: 600 !important; }}
 [class*="st-key-sess-"] {{
   background: #FFFFFF; border-radius: 0.75rem !important;
-  padding: calc(var(--space) * 3) !important; gap: var(--space) !important;
   box-shadow: 0 1px 2px rgba(17, 24, 39, 0.05);
 }}
+[class*="st-key-week-"] [class*="st-key-sess-"] {{ padding: 0.75rem !important; }}
+[class*="st-key-week-"] [class*="st-key-sess-"] p {{ overflow-wrap: normal; word-break: normal; }}
 {gym_rules}
 [class*="st-key-sess-"][class*="-cancelled"] {{ border-left-color: {RED} !important; opacity: 0.75; }}
-[class*="st-key-sess-"] p {{ margin-bottom: 0; }}
 [class*="st-key-mail-"], [class*="st-key-sent-"], [class*="st-key-chg-"], [class*="st-key-stat-"],
 [class*="st-key-call-detail"] {{
-  background: #FFFFFF; border-radius: 0.75rem !important; gap: calc(var(--space) * 2) !important;
+  background: #FFFFFF; border-radius: 0.75rem !important;
 }}
 [class*="st-key-mail-"][class*="-selected"] {{ border: 2px solid #16A34A !important; }}
 [class*="st-key-chg-cancel-"] {{ border-left: 4px solid {RED} !important; }}
@@ -87,6 +87,38 @@ def legend_html() -> str:
               f'<span style="width:0.75rem;height:0.75rem;border-radius:999px;background:{RED}"></span>'
               f'Cancelled</span>')
     return f'<div style="font-size:0.875rem;color:#4B5563">{items}</div>'
+
+
+def session_card(s: dict, on_edit=None, show_date: bool = False, compact: bool = False) -> None:
+    """One session as a card: time, client, gym and focus, color-coded by gym."""
+    client = tools.client_by_id(s["client_id"])
+    name = client["name"] if client else s["client_id"]
+    cancelled = s["status"] == "cancelled"
+    key = f"sess-{s['gym']}-{s['id']}" + ("-cancelled" if cancelled else "")
+    with st.container(border=True, key=key):
+        when = time_range(s["start"])
+        if compact:
+            when = tools.parse_time(s["start"]).strftime("%-I:%M %p")
+        if show_date:
+            when = f"{tools.parse_time(s['start']):%a %b %-d} · {when}"
+        st.markdown((f"~~{when}~~" if cancelled else f"**{when}**") + f"  \n{md_escape(name)}")
+        st.caption(f"{gym_label(s['gym'])} · {s.get('focus') or 'No focus yet'}")
+        updated = s.get("updated") or {}
+        badge = None
+        if cancelled:
+            badge = ("Cancelled", "red", None)
+        elif updated.get("by") == "approval":
+            badge = ("Approved", "green", ":material/check:")
+        elif updated.get("by") == "manual":
+            badge = ("Edited", "gray", None)
+        if badge or on_edit:
+            with st.container(horizontal=True, gap="small", vertical_alignment="center"):
+                if badge:
+                    st.badge(badge[0], color=badge[1], icon=badge[2])
+                if on_edit:
+                    st.button("" if compact else "Edit", icon=":material/edit:", type="tertiary",
+                              key=f"edit-{s['id']}", on_click=on_edit, args=(s["id"],),
+                              help=f"Edit, reschedule or cancel {name}'s session")
 
 
 def data_stamp() -> tuple:

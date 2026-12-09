@@ -382,17 +382,17 @@ with left:
         rec = records.get(e.id) or {}
         key = f"mail-{e.id.removesuffix('.txt')}" + ("-selected" if e.id == selected else "")
         with st.container(border=True, key=key):
-            with st.container(horizontal=True, vertical_alignment="center"):
+            with st.container(horizontal=True, vertical_alignment="center", wrap=False):
                 badge(status)
                 st.space("stretch")
-                st.caption(sent_label(e))
+                st.button("Open", icon=":material/chevron_right:", type="tertiary", key=f"open-{e.id}",
+                          on_click=select, args=(e.id,))
             st.markdown(f"**{ui.md_escape(e.from_name)}** · {ui.md_escape(e.subject)}")
+            st.caption(sent_label(e))
             if status == "not_booking" and rec.get("reason"):
                 st.caption(rec["reason"])
             if status == "new" and rec.get("last_error"):
                 st.caption(":red[Last draft failed. Open it to try again.]")
-            st.button("Open", icon=":material/chevron_right:", type="tertiary", key=f"open-{e.id}",
-                      on_click=select, args=(e.id,))
 
 with right:
     if selected:

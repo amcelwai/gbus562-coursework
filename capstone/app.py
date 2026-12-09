@@ -17,7 +17,9 @@ ui.inject_css()
 
 page = st.navigation(
     [
-        st.Page("app_pages/calendar.py", title="Calendar", icon=":material/calendar_month:", default=True,
+        st.Page("app_pages/dashboard.py", title="Dashboard", icon=":material/space_dashboard:", default=True,
+                help="Today's sessions, emails waiting for your approval, and this week's AI spend."),
+        st.Page("app_pages/calendar.py", url_path="calendar", title="Calendar", icon=":material/calendar_month:",
                 help="Month, week and day views of every session. Add, edit, reschedule or cancel by hand."),
         st.Page("app_pages/approvals.py", url_path="approvals",
                 title=f"Approvals ({pending})" if (pending := approvals.pending_count()) else "Approvals",

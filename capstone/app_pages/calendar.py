@@ -185,26 +185,6 @@ def finish(message: str) -> None:
 
 # ------------------------------------------------------------------ session cards
 
-def session_card(s: dict) -> None:
-    cancelled = s["status"] == "cancelled"
-    key = f"sess-{s['gym']}-{s['id']}" + ("-cancelled" if cancelled else "")
-    with st.container(border=True, key=key):
-        when = ui.time_range(s["start"])
-        st.markdown(f"~~{when}~~" if cancelled else f"**{when}**")
-        st.markdown(escape(calendar_store.client_name(s["client_id"])))
-        st.caption(f"{ui.gym_label(s['gym'])} · {s.get('focus') or 'No focus yet'}")
-        updated = s.get("updated") or {}
-        with st.container(horizontal=True, gap="small", vertical_alignment="center"):
-            if cancelled:
-                st.badge("Cancelled", color="red")
-            elif updated.get("by") == "approval":
-                st.badge("Approved", icon=":material/check:", color="green")
-            elif updated.get("by") == "manual":
-                st.badge("Edited", color="gray")
-            st.button("Edit", icon=":material/edit:", type="tertiary", key=f"edit-{s['id']}",
-                      on_click=open_dialog, args=(s["id"],), help="Edit, reschedule or cancel")
-
-
 def day_heading(d: date) -> str:
     label = f"**{d:%a}** {d:%b %-d}"
     return f":green[{label}]" if d == date.today() else label
@@ -254,8 +234,9 @@ if not gyms:
     st.info("Pick at least one gym to see sessions.", icon=":material/filter_alt:")
 
 elif view == "Week":
-    for d, col in zip(days, st.columns(7, gap="small")):
-        with col:
+    widths = [0.45 if tools.GYM_INFO["hours"][f"{d:%A}"] is None and not by_day.get(d) else 1 for d in days]
+    for d, col in zip(days, st.columns(widths, gap="small")):
+        with col, st.container(key=f"week-{d:%Y%m%d}"):
             st.markdown(day_heading(d))
             todays = by_day.get(d, [])
             if tools.GYM_INFO["hours"][f"{d:%A}"] is None and not todays:
@@ -263,7 +244,7 @@ elif view == "Week":
             elif not todays:
                 st.caption("No sessions")
             for s in todays:
-                session_card(s)
+                ui.session_card(s, on_edit=open_dialog, compact=True)
 
 elif view == "Day":
     st.caption(hours_hint(anchor))
@@ -271,7 +252,7 @@ elif view == "Day":
     if not todays:
         st.info("No sessions on this day.", icon=":material/event_available:")
     for s in todays:
-        session_card(s)
+        ui.session_card(s, on_edit=open_dialog)
 
 else:  # Month
     cells = []
