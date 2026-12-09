@@ -3,44 +3,12 @@
  "note": "Times are local Arlington, VA time. A session is in the past if it starts before the email's Sent time.",
  "sessions": [
   {
-   "id": "S001",
-   "client_id": "c04",
-   "gym": "rosslyn",
-   "start": "2026-11-24T17:00",
-   "status": "booked",
-   "focus": "Core stability + upper body"
-  },
-  {
-   "id": "S002",
-   "client_id": "c07",
-   "gym": "rosslyn",
-   "start": "2026-11-24T18:00",
-   "status": "booked",
-   "focus": "Lower body strength"
-  },
-  {
    "id": "S003",
    "client_id": "c13",
    "gym": "rosslyn",
    "start": "2026-11-25T17:00",
    "status": "booked",
    "focus": "Core rebuild + glutes"
-  },
-  {
-   "id": "S004",
-   "client_id": "c01",
-   "gym": "rosslyn",
-   "start": "2026-11-25T18:00",
-   "status": "booked",
-   "focus": "Lower body strength (single-leg work, hip stability)"
-  },
-  {
-   "id": "S005",
-   "client_id": "c14",
-   "gym": "clarendon",
-   "start": "2026-11-25T21:00",
-   "status": "booked",
-   "focus": "Full-body basics"
   },
   {
    "id": "S006",
@@ -57,14 +25,6 @@
    "start": "2026-11-26T21:00",
    "status": "booked",
    "focus": "Squat (heavy) + accessories"
-  },
-  {
-   "id": "S008",
-   "client_id": "c06",
-   "gym": "courthouse",
-   "start": "2026-11-27T17:00",
-   "status": "booked",
-   "focus": "Lower body power (jump training)"
   },
   {
    "id": "S009",
@@ -105,14 +65,6 @@
    "start": "2026-11-28T11:00",
    "status": "booked",
    "focus": "Lower body strength + calf/foot work"
-  },
-  {
-   "id": "S014",
-   "client_id": "c07",
-   "gym": "rosslyn",
-   "start": "2026-11-28T13:00",
-   "status": "booked",
-   "focus": "Shoulder rehab (band work, rows) + core"
   },
   {
    "id": "S015",
@@ -171,30 +123,6 @@
    "focus": "Full body, no overhead pressing"
   },
   {
-   "id": "S022",
-   "client_id": "c13",
-   "gym": "rosslyn",
-   "start": "2026-12-02T17:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S023",
-   "client_id": "c01",
-   "gym": "rosslyn",
-   "start": "2026-12-02T18:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S024",
-   "client_id": "c14",
-   "gym": "clarendon",
-   "start": "2026-12-02T21:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
    "id": "S025",
    "client_id": "c10",
    "gym": "rosslyn",
@@ -203,34 +131,10 @@
    "focus": ""
   },
   {
-   "id": "S026",
-   "client_id": "c12",
-   "gym": "courthouse",
-   "start": "2026-12-03T21:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S027",
-   "client_id": "c06",
-   "gym": "courthouse",
-   "start": "2026-12-04T17:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
    "id": "S028",
    "client_id": "c15",
    "gym": "courthouse",
    "start": "2026-12-04T18:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S029",
-   "client_id": "c08",
-   "gym": "clarendon",
-   "start": "2026-12-04T20:00",
    "status": "booked",
    "focus": ""
   },
@@ -275,62 +179,6 @@
    "focus": ""
   },
   {
-   "id": "S035",
-   "client_id": "c02",
-   "gym": "courthouse",
-   "start": "2026-12-06T14:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S036",
-   "client_id": "c06",
-   "gym": "courthouse",
-   "start": "2026-12-06T15:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S037",
-   "client_id": "c09",
-   "gym": "courthouse",
-   "start": "2026-12-06T16:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S038",
-   "client_id": "c05",
-   "gym": "clarendon",
-   "start": "2026-12-06T18:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S039",
-   "client_id": "c04",
-   "gym": "rosslyn",
-   "start": "2026-12-08T17:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S040",
-   "client_id": "c07",
-   "gym": "rosslyn",
-   "start": "2026-12-08T18:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S041",
-   "client_id": "c13",
-   "gym": "rosslyn",
-   "start": "2026-12-09T17:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
    "id": "S042",
    "client_id": "c01",
    "gym": "rosslyn",
@@ -347,14 +195,6 @@
    "focus": ""
   },
   {
-   "id": "S044",
-   "client_id": "c10",
-   "gym": "rosslyn",
-   "start": "2026-12-10T18:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
    "id": "S045",
    "client_id": "c12",
    "gym": "courthouse",
@@ -363,98 +203,10 @@
    "focus": ""
   },
   {
-   "id": "S046",
-   "client_id": "c06",
-   "gym": "courthouse",
-   "start": "2026-12-11T17:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S047",
-   "client_id": "c15",
-   "gym": "courthouse",
-   "start": "2026-12-11T18:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S048",
-   "client_id": "c08",
-   "gym": "clarendon",
-   "start": "2026-12-11T20:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S049",
-   "client_id": "c14",
-   "gym": "clarendon",
-   "start": "2026-12-12T09:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S050",
-   "client_id": "c03",
-   "gym": "clarendon",
-   "start": "2026-12-12T10:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S051",
-   "client_id": "c11",
-   "gym": "clarendon",
-   "start": "2026-12-12T11:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S052",
-   "client_id": "c07",
-   "gym": "rosslyn",
-   "start": "2026-12-12T13:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
    "id": "S053",
    "client_id": "c01",
    "gym": "rosslyn",
    "start": "2026-12-12T14:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S054",
-   "client_id": "c02",
-   "gym": "courthouse",
-   "start": "2026-12-13T14:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S055",
-   "client_id": "c06",
-   "gym": "courthouse",
-   "start": "2026-12-13T15:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S056",
-   "client_id": "c09",
-   "gym": "courthouse",
-   "start": "2026-12-13T16:00",
-   "status": "booked",
-   "focus": ""
-  },
-  {
-   "id": "S057",
-   "client_id": "c05",
-   "gym": "clarendon",
-   "start": "2026-12-13T18:00",
    "status": "booked",
    "focus": ""
   }

@@ -44,7 +44,7 @@ capstone/
 ├── data/
 │   ├── clients.json    15 fictional clients (goals, injury notes)
 │   ├── gyms.json       3 fictional gyms, hours, travel buffers, fee rules
-│   ├── calendar_original.json  The fixed starting calendar: Nov 24 – Dec 13, 2026 (57 sessions)
+│   ├── calendar_original.json  The fixed starting calendar: Nov 24 – Dec 13, 2026 (26 sessions)
 │   ├── calendar.json   The live calendar (approvals and manual edits); Reset copies the original back
 │   ├── inbox/          15 sample emails (From, Sent, Subject, body); simulated emails are saved here too
 │   ├── approvals.json  Approval statuses (local, not committed; Reset clears it)
