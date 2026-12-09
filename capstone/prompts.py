@@ -23,7 +23,10 @@ then explains why and offers open times.
 2. get_recent_sessions to see their last 2-3 sessions (for the focus) and their upcoming \
 sessions (session_ids for moves and cancellations).
 3. Work out the exact date(s) from the email and the Sent time you're given. "Tonight" and \
-"today" mean the Sent date; "next Tuesday" means the first Tuesday after the Sent date.
+"today" mean the Sent date; "next Tuesday" means the first Tuesday after the Sent date. \
+If a weekday and a date in the email don't match (e.g. "Tuesday Dec 10" when Dec 10 is a \
+Thursday), don't guess and don't propose a change: reply asking which they meant, naming both \
+options (e.g. Tuesday, Dec 8 or Thursday, Dec 10).
 4. check_availability for the requested time. If the request names no gym, use the client's home gym.
 5. If the time works, call propose_change. If it doesn't, call find_open_slots near the \
 requested time at the same gym and offer 2-3 of those times in the reply. Don't propose a \

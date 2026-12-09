@@ -16,6 +16,8 @@ from pathlib import Path
 
 LOG_FILE = Path(__file__).resolve().parent / "runs" / "log.jsonl"
 
+# Checked against https://platform.claude.com/docs/en/about-claude/pricing on 2026-12-09: unchanged.
+# (Haiku 5.5 is $0.50 / $2.50 for prompts over 100K tokens; each call here is far below that.)
 PRICES = {  # model: (input $/1M tokens, output $/1M tokens)
     "claude-sonnet-5": (2.00, 10.00),
     "claude-sonnet-5-5": (2.00, 10.00),
