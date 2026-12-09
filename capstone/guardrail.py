@@ -47,7 +47,7 @@ def check_draft(draft: dict, as_of: datetime, include_approved: bool = True) -> 
         return draft
     problems = []
     try:
-        # A fresh calendar (sample + approved changes), independent of the agent's own state.
+        # A fresh copy of the live calendar, independent of the agent's own state.
         ctx = tools.Context(as_of=as_of, include_approved=include_approved)
         for change in draft.get("changes", []):
             if change.get("action") not in ("add", "move"):

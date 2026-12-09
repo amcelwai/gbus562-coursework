@@ -10,14 +10,18 @@ Times are naive local Arlington, VA times written as "YYYY-MM-DDTHH:MM".
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
+import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATA_DIR = HERE / "data"
-APPROVED_FILE = DATA_DIR / "approved_changes.json"
+CALENDAR_FILE = DATA_DIR / "calendar.json"              # the live calendar (approvals and manual edits)
+ORIGINAL_FILE = DATA_DIR / "calendar_original.json"     # the fixed starting calendar; Reset copies it back
 
 TIME_FMT = "%Y-%m-%dT%H:%M"
 
@@ -55,19 +59,37 @@ def nice_time(dt: datetime) -> str:
     return dt.strftime("%A, %b %-d, %-I:%M %p")
 
 
-def load_approved() -> list[dict]:
-    if not APPROVED_FILE.exists():
-        return []
-    return json.loads(APPROVED_FILE.read_text(encoding="utf-8"))
+def read_calendar(live: bool = True) -> dict:
+    """The live calendar (calendar.json) or, with live=False, the fixed original."""
+    if live and not CALENDAR_FILE.exists():
+        reset_calendar()
+    return json.loads((CALENDAR_FILE if live else ORIGINAL_FILE).read_text(encoding="utf-8"))
+
+
+def write_calendar(calendar: dict) -> None:
+    """Save the live calendar in one step (write a temp file, then rename it)."""
+    fd, tmp = tempfile.mkstemp(dir=DATA_DIR, prefix=".calendar-", suffix=".json")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(calendar, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, CALENDAR_FILE)
+
+
+def reset_calendar() -> None:
+    """Put the live calendar back to calendar_original.json, byte for byte."""
+    shutil.copyfile(ORIGINAL_FILE, CALENDAR_FILE)
 
 
 def load_sessions(include_approved: bool = True) -> list[dict]:
-    """Sessions from calendar.json, with approved changes layered on top."""
-    sessions = [dict(s) for s in _load("calendar.json")["sessions"]]
-    if include_approved:
-        for change in load_approved():
-            _apply_to_list(sessions, change)
-    return sessions
+    """Sessions from the live calendar (approved and manual changes included).
+    include_approved=False reads calendar_original.json instead, so evaluate.py
+    runs against the same calendar every time."""
+    return [dict(s) for s in read_calendar(live=include_approved)["sessions"]]
+
+
+def next_session_id(sessions: list[dict]) -> str:
+    numbers = [int(s["id"][1:]) for s in sessions if re.fullmatch(r"S\d+", s["id"])]
+    return f"S{max(numbers, default=0) + 1:03d}"
 
 
 def _apply_to_list(sessions: list[dict], change: dict) -> None:
@@ -155,33 +177,30 @@ def get_recent_sessions(ctx: Context, client_id: str, n: int = 3) -> dict:
     return {"recent": [view(s) for s in past[-max(1, n):]], "upcoming": [view(s) for s in upcoming]}
 
 
-def check_availability(ctx: Context, start: str, gym: str, ignore_session_id: str | None = None) -> dict:
-    """Apply hours, start-minute, 12-hour notice and gym travel buffers."""
-    if gym not in GYM_INFO["gyms"]:
-        raise ValueError(f"Unknown gym {gym!r}; use one of {list(GYM_INFO['gyms'])}")
-    begin = parse_time(start)
-    end = begin + timedelta(minutes=SESSION_MINUTES)
-    reasons, conflicts = [], []
-
+def hours_problems(begin: datetime) -> list[str]:
+    """Working-hours rules: Monday off, open to last start, :00 or :30 starts."""
+    problems = []
     day = begin.strftime("%A")
     hours = GYM_INFO["hours"][day]
     if hours is None:
-        reasons.append(f"{day} is Andrew's day off.")
+        problems.append(f"{day} is Andrew's day off.")
     else:
         opening = datetime.combine(begin.date(), datetime.strptime(hours["open"], "%H:%M").time())
         last = datetime.combine(begin.date(), datetime.strptime(hours["last_start"], "%H:%M").time())
         if not opening <= begin <= last:
-            reasons.append(f"Outside hours: on {day}s sessions start between "
-                           f"{opening.strftime('%-I:%M %p')} and {last.strftime('%-I:%M %p')}.")
+            problems.append(f"Outside hours: on {day}s sessions start between "
+                            f"{opening.strftime('%-I:%M %p')} and {last.strftime('%-I:%M %p')}.")
     if begin.minute not in RULES["start_minutes_allowed"]:
-        reasons.append("Sessions start on the hour or half hour.")
+        problems.append("Sessions start on the hour or half hour.")
+    return problems
 
-    earliest = ctx.as_of + timedelta(hours=RULES["booking_notice_hours"])
-    if begin < earliest:
-        reasons.append(f"Less than {RULES['booking_notice_hours']} hours' notice "
-                       f"(earliest allowed start is {nice_time(earliest)}).")
 
-    for s in ctx.sessions():
+def find_conflicts(sessions: list[dict], begin: datetime, gym: str,
+                   ignore_session_id: str | None = None) -> list[dict]:
+    """Sessions that overlap begin, or leave too little travel time between gyms."""
+    end = begin + timedelta(minutes=SESSION_MINUTES)
+    conflicts = []
+    for s in sessions:
         if s["status"] == "cancelled" or s["id"] == ignore_session_id:
             continue
         o_begin = parse_time(s["start"])
@@ -192,7 +211,24 @@ def check_availability(ctx: Context, start: str, gym: str, ignore_session_id: st
                 why = "time already booked"
             else:
                 why = f"needs a {int(buf.total_seconds() // 60)}-minute travel buffer between {s['gym']} and {gym}"
-            conflicts.append({"start": s["start"], "gym": s["gym"], "reason": why})
+            conflicts.append({"id": s["id"], "client_id": s["client_id"], "start": s["start"],
+                              "gym": s["gym"], "reason": why})
+    return conflicts
+
+
+def check_availability(ctx: Context, start: str, gym: str, ignore_session_id: str | None = None) -> dict:
+    """Apply hours, start-minute, 12-hour notice and gym travel buffers."""
+    if gym not in GYM_INFO["gyms"]:
+        raise ValueError(f"Unknown gym {gym!r}; use one of {list(GYM_INFO['gyms'])}")
+    begin = parse_time(start)
+    reasons = hours_problems(begin)
+
+    earliest = ctx.as_of + timedelta(hours=RULES["booking_notice_hours"])
+    if begin < earliest:
+        reasons.append(f"Less than {RULES['booking_notice_hours']} hours' notice "
+                       f"(earliest allowed start is {nice_time(earliest)}).")
+
+    conflicts = find_conflicts(ctx.sessions(), begin, gym, ignore_session_id)
     if conflicts:
         reasons.append("Clashes with another session: " + "; ".join(
             f"{nice_time(parse_time(c['start']))} at {c['gym']} ({c['reason']})" for c in conflicts))
@@ -276,20 +312,22 @@ def propose_change(ctx: Context, action: str, client_id: str, session_id: str | 
 
 
 def apply_change(change: dict) -> dict:
-    """Save one approved change. Called only by the Approve button, never by Claude."""
-    approved = load_approved()
+    """Save one approved change to the live calendar. Called only by Approve, never by Claude."""
+    calendar = read_calendar()
+    sessions = calendar["sessions"]
     saved = dict(change)
     saved["approved_at"] = datetime.now().isoformat(timespec="seconds")
     if saved["action"] == "add":
-        saved["new_session_id"] = f"A{len(approved) + 1:03d}"
-    approved.append(saved)
-    APPROVED_FILE.write_text(json.dumps(approved, indent=2), encoding="utf-8")
+        saved["new_session_id"] = next_session_id(sessions)
+    elif not any(s["id"] == saved.get("session_id") for s in sessions):
+        raise ValueError(f"Session {saved.get('session_id')} is no longer on the calendar.")
+    _apply_to_list(sessions, saved)
+    target = saved["new_session_id"] if saved["action"] == "add" else saved["session_id"]
+    for s in sessions:
+        if s["id"] == target:
+            s["updated"] = {"by": "approval", "action": saved["action"], "at": saved["approved_at"]}
+    write_calendar(calendar)
     return saved
-
-
-def reset_approved() -> None:
-    if APPROVED_FILE.exists():
-        APPROVED_FILE.unlink()
 
 
 # ---------------------------------------------------------------- tool specs for Claude

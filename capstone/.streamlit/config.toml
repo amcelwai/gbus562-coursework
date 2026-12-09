@@ -1,0 +1,21 @@
+# Theme: primary green on neutral grays. Green is for main actions and highlights,
+# red for cancellations and errors.
+[theme]
+base = "light"
+primaryColor = "#16A34A"
+linkColor = "#15803D"
+backgroundColor = "#F9FAFB"
+secondaryBackgroundColor = "#F3F4F6"
+textColor = "#111827"
+borderColor = "#E5E7EB"
+greenColor = "#16A34A"
+redColor = "#DC2626"
+baseRadius = "0.75rem"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F4F6"
+
+[client]
+toolbarMode = "minimal"

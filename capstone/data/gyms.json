@@ -3,9 +3,9 @@
   "session_minutes": 60,
   "session_price": 120,
   "gyms": {
-    "rosslyn": {"name": "Ironleaf Fitness Rosslyn", "neighborhood": "Rosslyn", "address": "100 Example St, Arlington, VA (fictional)"},
-    "courthouse": {"name": "Summit Strength Courthouse", "neighborhood": "Courthouse", "address": "200 Example St, Arlington, VA (fictional)"},
-    "clarendon": {"name": "Forge Athletic Clarendon", "neighborhood": "Clarendon", "address": "300 Example St, Arlington, VA (fictional)"}
+    "rosslyn": {"name": "Ironleaf Fitness Rosslyn", "color": "#2563EB", "neighborhood": "Rosslyn", "address": "100 Example St, Arlington, VA (fictional)"},
+    "courthouse": {"name": "Summit Strength Courthouse", "color": "#D97706", "neighborhood": "Courthouse", "address": "200 Example St, Arlington, VA (fictional)"},
+    "clarendon": {"name": "Forge Athletic Clarendon", "color": "#7C3AED", "neighborhood": "Clarendon", "address": "300 Example St, Arlington, VA (fictional)"}
   },
   "hours": {
     "Monday": null,
