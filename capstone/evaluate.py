@@ -97,7 +97,8 @@ def main() -> None:
     totals = {"in": 0, "out": 0, "sec": 0.0}
     for case in cases:
         email = (HERE / "data" / "inbox" / case["email_file"]).read_text(encoding="utf-8")
-        result = handle_email(email, include_approved=False, client=client)
+        result = handle_email(email, include_approved=False, client=client,
+                              trigger=f"Evaluate: case {case['id']} ({case['email_file']})")
         totals["in"] += result["input_tokens"]; totals["out"] += result["output_tokens"]; totals["sec"] += result["seconds"]
         reasons = check(case, result)
         passed += not reasons

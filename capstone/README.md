@@ -22,11 +22,15 @@ Claude's tools: `find_client`, `get_recent_sessions`, `check_availability`, `fin
 capstone/
 ├── app.py              Streamlit entry point: sidebar navigation, theme, live refresh
 ├── app_pages/
-│   ├── calendar.py     Month / week / day views; add, edit, reschedule, cancel by hand; Reset
+│   ├── calendar.py     Month / week / day views; add, edit, reschedule, cancel by hand
 │   └── approvals.py    Inbox with statuses, Draft / Draft all new (Claude), Approve & send,
 │                       Edit then send, Reject, Simulate incoming email, Sent folder
+│   ├── activity.py     AI Activity: every Claude call, totals, cost, full request/response
+│   └── settings.py     Model, token prices, API key status, Reset test data
 ├── approvals.py        Draft statuses, re-check at approval time, approve / reject, Reset
 ├── email_service.py    All inbox reading and "sending" (swap this file to connect Gmail)
+├── activity.py         Reads runs/calls.jsonl and adds up calls, tokens and cost
+├── settings.py         Model choice and the token prices entered in Settings
 ├── ui.py               Shared card styles, gym colors, live refresh
 ├── calendar_store.py   Manual calendar edits (blocks clashes, warns outside hours)
 ├── .streamlit/config.toml  Theme (primary green #16A34A)
@@ -44,14 +48,16 @@ capstone/
 │   ├── inbox/          15 sample emails (From, Sent, Subject, body); simulated emails are saved here too
 │   ├── approvals.json  Approval statuses (local, not committed; Reset clears it)
 │   ├── sent.json       The Sent folder (local, not committed; Reset clears it)
+│   ├── settings.json   Model and prices from the Settings page (local, not committed)
 │   └── test_cases.csv  Expected result for each sample email
 └── runs/
     ├── log.jsonl       One line per handled email (written only by the tool)
+    ├── calls.jsonl     One line per Claude API call (full request/response, tokens, latency, cost)
     ├── eval-1.txt      First test run (14/15: slot-taken email wrongly flagged as not a booking)
     └── eval-2.txt      After the prompt fix (15/15)
 ```
 
-Approved changes and manual edits are saved to `data/calendar.json`. `data/calendar_original.json` never changes: **Reset test data** (Calendar page, ⋮ menu) copies it back over `calendar.json`, so reruns of the same email start from the same calendar. `evaluate.py` always reads the original. Manual edits block overlaps and travel-buffer clashes, and warn (but still save) when a time is outside working hours. They never call Claude or write to the run log.
+Approved changes and manual edits are saved to `data/calendar.json`. `data/calendar_original.json` never changes: **Reset test data** (Settings page) copies it back over `calendar.json`, so reruns of the same email start from the same calendar. `evaluate.py` always reads the original. Manual edits block overlaps and travel-buffer clashes, and warn (but still save) when a time is outside working hours. They never call Claude or write to the run log.
 
 ## Run it
 
@@ -71,3 +77,8 @@ The API key is read from the `ANTHROPIC_API_KEY` environment variable, or from `
 ## Run log
 
 Each handled email (in the app, the command line or `evaluate.py`) appends one JSON line to `runs/log.jsonl` with `timestamp`, `model`, `input` (the raw email text), `output` (the draft: category, reply, changes, note), `input_tokens`, `output_tokens` and `seconds`. Tokens and seconds are totals across every Claude call for that email. Approve, Edit and Reset don't write to the log.
+
+## AI Activity (`runs/calls.jsonl`)
+
+Every Claude API call adds one line to `runs/calls.jsonl` (separate from `log.jsonl`, which keeps its seven fields): `timestamp`, `request_id` (shared by every call in one draft), `turn`, `trigger` (e.g. `Draft: 03-ethan-slot-taken.txt`, `Simulated email: …`, `Evaluate: case 3 (…)`), `model`, `input_tokens`, `output_tokens`, `latency_seconds`, `cost_usd`, `prices_per_mtok`, `stop_reason`, `api_request_id` (Anthropic's own request id), `error`, the full `request` and `response`, and `log_line` / `log_timestamp`, which point to the matching `log.jsonl` line. Cost is the token counts from each API response × the per-million-token prices entered in Settings; no prices are built in. Reset never touches either log.
+

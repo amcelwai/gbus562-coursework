@@ -50,6 +50,17 @@ def sent_label(e: email_service.Email) -> str:
         return e.sent_raw or "No Sent time"
 
 
+def claude_error(detail: str) -> str:
+    """A plain-English message for a failed draft."""
+    if detail.startswith("NotFoundError"):
+        return "Claude didn't recognize the model. Check the model in Settings, then try again."
+    if detail.startswith(("AuthenticationError", "PermissionDeniedError")):
+        return "Claude rejected the API key. Check the key, then try again."
+    if detail.startswith("RateLimitError"):
+        return "Claude is busy (rate limit). Wait a minute and try again."
+    return "Couldn't reach Claude. Try again."
+
+
 def badge(status: str) -> None:
     color, icon = BADGES[status]
     st.badge(approvals.STATUS_LABELS[status], color=color, icon=icon)
@@ -101,7 +112,7 @@ def draft_all_dialog(ids: list[str]) -> None:
         for i, email_id in enumerate(ids):
             e = email_service.get_email(email_id)
             bar.progress(i / n, text=f"Drafting {i + 1} of {n}: {e.subject}")
-            failed += bool(approvals.draft(e).get("last_error"))
+            failed += bool(approvals.draft(e, batch=True).get("last_error"))
         bar.progress(1.0, text="Done")
         done(f"Drafted {n - failed} of {n}." + (f" {failed} failed: open them to try again." if failed else ""))
 
@@ -279,8 +290,10 @@ def detail(e: email_service.Email, rec: dict | None) -> None:
         if status == "new":
             if rec and rec.get("error_kind") == "email":
                 st.error(rec["last_error"], title="This email can't be drafted", icon=":material/error:")
+            elif rec and rec.get("error_kind") == "setup":
+                st.error(rec["last_error"], title="Claude isn't set up", icon=":material/key_off:")
             elif rec and rec.get("last_error"):
-                st.error("Couldn't reach Claude. Try again.", title="Draft failed", icon=":material/cloud_off:")
+                st.error(claude_error(rec["last_error"]), title="Draft failed", icon=":material/cloud_off:")
                 st.caption(rec["last_error"])
             if st.button("Draft reply", type="primary", icon=":material/auto_awesome:", key=f"draft-{e.id}"):
                 run_draft(e)

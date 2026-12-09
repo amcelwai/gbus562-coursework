@@ -21,3 +21,5 @@ node_modules/
 # Capstone: approval statuses and the Sent folder (local state, cleared by Reset)
 capstone/data/approvals.json
 capstone/data/sent.json
+capstone/data/settings.json
+capstone/data/simulated.json

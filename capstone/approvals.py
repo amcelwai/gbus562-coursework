@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 import email_service
+import settings
 import tools
 
 APPROVALS_FILE = tools.DATA_DIR / "approvals.json"
@@ -69,14 +70,23 @@ def pending_count() -> int:
 
 # ------------------------------------------------------------------ drafting (calls Claude)
 
-def draft(email: email_service.Email) -> dict:
+def trigger_for(email: email_service.Email, batch: bool = False) -> str:
+    """What started a draft, as recorded in runs/calls.jsonl."""
+    if email.id in email_service.simulated_ids():
+        return f"Simulated email: {email.id}"
+    return f"{'Draft all new' if batch else 'Draft'}: {email.id}"
+
+
+def draft(email: email_service.Email, batch: bool = False) -> dict:
     """Draft one email with Claude. Writes one run-log line. Never saves a calendar change."""
     from agent import handle_email   # imported here so pages that never draft don't load the SDK
 
     try:
-        result = handle_email(email.text)
+        result = handle_email(email.text, model=settings.model(), trigger=trigger_for(email, batch))
     except ValueError as exc:         # bad Sent: line, caught before any Claude call
         return _update(email.id, status="new", last_error=str(exc), error_kind="email")
+    except RuntimeError as exc:       # e.g. no API key found, before any Claude call
+        return _update(email.id, status="new", last_error=str(exc), error_kind="setup")
     if result["error"]:
         return _update(email.id, status="new", last_error=result["error"], error_kind="claude",
                        last_result=result)

@@ -15,7 +15,7 @@ RED = "#DC2626"
 
 # Files whose changes should show up without reloading the page.
 WATCHED_FILES = [tools.CALENDAR_FILE, tools.DATA_DIR / "approvals.json", tools.DATA_DIR / "sent.json",
-                 tools.DATA_DIR / "inbox"]
+                 tools.DATA_DIR / "inbox", tools.DATA_DIR / "settings.json", tools.HERE / "runs" / "calls.jsonl"]
 
 
 def md_escape(text: str) -> str:
@@ -23,6 +23,13 @@ def md_escape(text: str) -> str:
     for ch in "\\`*_{}[]<>()#+-.!|$~:":
         text = text.replace(ch, "\\" + ch)
     return text
+
+
+def money(amount: float | None) -> str:
+    """$1,234.56, or $0.0123 for amounts under a dollar."""
+    if amount is None:
+        return "–"
+    return f"${amount:,.2f}" if amount >= 1 or amount == 0 else f"${amount:.4f}"
 
 
 def gym_label(gym: str) -> str:
@@ -60,7 +67,8 @@ h3 {{ font-size: 1.125rem !important; font-weight: 600 !important; }}
 {gym_rules}
 [class*="st-key-sess-"][class*="-cancelled"] {{ border-left-color: {RED} !important; opacity: 0.75; }}
 [class*="st-key-sess-"] p {{ margin-bottom: 0; }}
-[class*="st-key-mail-"], [class*="st-key-sent-"], [class*="st-key-chg-"] {{
+[class*="st-key-mail-"], [class*="st-key-sent-"], [class*="st-key-chg-"], [class*="st-key-stat-"],
+[class*="st-key-call-detail"] {{
   background: #FFFFFF; border-radius: 0.75rem !important; gap: calc(var(--space) * 2) !important;
 }}
 [class*="st-key-mail-"][class*="-selected"] {{ border: 2px solid #16A34A !important; }}

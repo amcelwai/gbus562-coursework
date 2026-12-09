@@ -24,6 +24,11 @@ page = st.navigation(
                 icon=":material/inbox:",
                 help="Every client email with its status. Draft replies with Claude, then approve, edit or "
                      "reject them. Sent replies are in the Sent folder."),
+        st.Page("app_pages/activity.py", url_path="activity", title="AI Activity", icon=":material/monitoring:",
+                help="Every Claude API call with tokens, latency and cost, plus totals for today, this week "
+                     "and this month. Click a call to see the full request and response."),
+        st.Page("app_pages/settings.py", url_path="settings", title="Settings", icon=":material/settings:",
+                help="Choose the model, enter token prices, check the API key and reset the test data."),
     ],
     position="sidebar",
 )

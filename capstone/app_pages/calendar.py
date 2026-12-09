@@ -12,7 +12,6 @@ from html import escape
 
 import streamlit as st
 
-import approvals
 import calendar_store
 import tools
 import ui
@@ -184,20 +183,6 @@ def finish(message: str) -> None:
     st.rerun()
 
 
-@st.dialog("Reset test data")
-def reset_dialog() -> None:
-    st.write("This puts the calendar back to calendar_original.json and clears approval statuses "
-             "and the Sent folder. The run logs are not touched.")
-    with st.container(horizontal=True):
-        if st.button("Reset", type="primary", icon=":material/restart_alt:", key="reset-yes"):
-            approvals.reset_test_data()
-            st.session_state.cal_toast = "Test data reset."
-            ui.mark_seen()
-            st.rerun()
-        if st.button("Keep my changes", type="tertiary", key="reset-no"):
-            st.rerun()
-
-
 # ------------------------------------------------------------------ session cards
 
 def session_card(s: dict) -> None:
@@ -238,8 +223,6 @@ with st.container(horizontal=True, vertical_alignment="bottom"):
     st.space("stretch")
     st.button("New session", icon=":material/add:", type="primary", key="cal-new",
               on_click=open_dialog, args=(None,))
-    action = st.menu_button("", options=["Reset test data"], icon=":material/more_vert:", key="cal-more",
-                            help="More")
 
 view, anchor = st.session_state.cal_view, st.session_state.cal_anchor
 st.subheader(range_label(view, anchor))
@@ -336,8 +319,6 @@ else:  # Month
     st.caption("Hover a session for its time, client, gym and focus. Pick a date and switch to Day to edit it.")
 
 # Dialogs open last so the page behind them is already drawn.
-if action == "Reset test data":
-    reset_dialog()
 if "dlg_open" in st.session_state:
     session_id, nonce = st.session_state.dlg_open
     session_dialog(session_id, nonce)

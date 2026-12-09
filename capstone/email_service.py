@@ -25,6 +25,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 INBOX_DIR = HERE / "data" / "inbox"
 SENT_FILE = HERE / "data" / "sent.json"
+SIMULATED_FILE = HERE / "data" / "simulated.json"   # names of emails made with the Simulate form
 SENT_FORMAT = "%A, %B %-d, %Y %-I:%M %p"     # Wednesday, December 2, 2026 10:00 AM
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 
@@ -87,7 +88,15 @@ def save_incoming(from_name: str, from_email: str, sent: datetime, subject: str,
     text = (f"From: {from_name} <{from_email}>\nSent: {sent.strftime(SENT_FORMAT)}\n"
             f"Subject: {subject}\n\n{body}\n")
     (INBOX_DIR / name).write_text(text, encoding="utf-8")
+    SIMULATED_FILE.write_text(json.dumps(sorted(set(simulated_ids()) | {name}), indent=2), encoding="utf-8")
     return _parse(name, text)
+
+
+def simulated_ids() -> list[str]:
+    """Inbox emails that were made with the Simulate form (not real or sample emails)."""
+    if not SIMULATED_FILE.exists():
+        return []
+    return json.loads(SIMULATED_FILE.read_text(encoding="utf-8"))
 
 
 # ------------------------------------------------------------------ sending

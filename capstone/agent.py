@@ -3,7 +3,9 @@
 handle_email(email_text) reads one client email, lets Claude call the tools in
 tools.py, and returns a draft (reply + proposed calendar changes) for Andrew to
 approve. Every call appends one line to runs/log.jsonl with the token and time
-totals across all the Claude calls it made.
+totals across all the Claude calls it made (exactly seven fields), and one line
+per Claude API call to runs/calls.jsonl (full request and response, tokens,
+latency, cost, and the log line it belongs to).
 
 Usage (command line, prints the draft):
     .venv/bin/python capstone/agent.py capstone/data/inbox/01-maya-simple-booking.txt
@@ -16,18 +18,21 @@ import os
 import re
 import sys
 import time
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import anthropic
 
 import guardrail
+import settings
 import tools
 from prompts import SYSTEM_PROMPT, user_message
 
 HERE = Path(__file__).resolve().parent
 KEY_DIR = HERE.parent.parent          # the GBUS-562 folder, outside the repo
 LOG_FILE = HERE / "runs" / "log.jsonl"
+CALLS_FILE = HERE / "runs" / "calls.jsonl"
 
 MODEL = "claude-sonnet-5"
 MAX_TOKENS = 16000
@@ -53,6 +58,16 @@ def load_api_key() -> str:
             if key:
                 return key
     raise RuntimeError(f"No API key found: set ANTHROPIC_API_KEY or put API-Key.txt in {KEY_DIR}")
+
+
+def key_source() -> str | None:
+    """Where the API key would come from, without reading it out (for the Settings page)."""
+    if os.environ.get("ANTHROPIC_API_KEY", "").strip():
+        return "the ANTHROPIC_API_KEY environment variable"
+    for path in KEY_DIR.iterdir():
+        if path.is_file() and path.name.lower() == "api-key.txt" and path.stat().st_size > 0:
+            return f"{path.name} in the folder above the repo"
+    return None
 
 
 def parse_sent(email_text: str) -> datetime:
@@ -85,8 +100,18 @@ def run_tool(ctx: tools.Context, name: str, args: dict) -> tuple[str, bool]:
         return json.dumps({"error": str(exc)}), True
 
 
-def write_log(email_text: str, output: dict, model: str, in_tok: int, out_tok: int, seconds: float) -> None:
+def _plain(value):
+    """SDK objects -> plain JSON-ready data (for calls.jsonl)."""
+    return json.loads(json.dumps(value, default=lambda o: o.to_dict() if hasattr(o, "to_dict") else str(o)))
+
+
+def write_log(email_text: str, output: dict, model: str, in_tok: int, out_tok: int, seconds: float) -> tuple[int, str]:
+    """Append one run-log line; return (its 1-based line number, its timestamp)."""
     LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    line_no = 1
+    if LOG_FILE.exists():
+        with LOG_FILE.open("rb") as f:
+            line_no = sum(1 for _ in f) + 1
     line = {
         "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "model": model,
@@ -98,11 +123,25 @@ def write_log(email_text: str, output: dict, model: str, in_tok: int, out_tok: i
     }
     with LOG_FILE.open("a", encoding="utf-8") as f:
         f.write(json.dumps(line, ensure_ascii=False) + "\n")
+    return line_no, line["timestamp"]
+
+
+def write_calls(calls: list[dict], log_line: int, log_timestamp: str) -> None:
+    """Append one calls.jsonl line per Claude API call, linked to its log.jsonl line."""
+    if not calls:
+        return
+    with CALLS_FILE.open("a", encoding="utf-8") as f:
+        for call in calls:
+            call.update(log_line=log_line, log_timestamp=log_timestamp)
+            f.write(json.dumps(call, ensure_ascii=False) + "\n")
 
 
 def handle_email(email_text: str, include_approved: bool = True, model: str = MODEL,
-                 client: anthropic.Anthropic | None = None) -> dict:
-    """Draft a reply and calendar changes for one email. Never saves a change."""
+                 client: anthropic.Anthropic | None = None, trigger: str = "CLI") -> dict:
+    """Draft a reply and calendar changes for one email. Never saves a change.
+
+    trigger says what started the draft (e.g. "Draft: 03-ethan-slot-taken.txt");
+    it's recorded with each call in runs/calls.jsonl."""
     as_of = parse_sent(email_text)          # fails before any Claude call (so no log line)
     if client is None:
         client = anthropic.Anthropic(api_key=load_api_key())
@@ -115,17 +154,38 @@ def handle_email(email_text: str, include_approved: bool = True, model: str = MO
     seconds = 0.0
     draft = None
     error = None
+    request_id = f"draft-{uuid.uuid4().hex[:12]}"
+    prices = settings.load()
+    calls: list[dict] = []
 
     try:
-        for _turn in range(MAX_TURNS):
+        for turn in range(1, MAX_TURNS + 1):
+            request = {"model": model, "max_tokens": MAX_TOKENS, "system": SYSTEM_PROMPT,
+                       "tools": tools.TOOL_SPECS, "messages": _plain(messages)}
+            call = {"timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+                    "request_id": request_id, "turn": turn, "trigger": trigger, "model": model}
+            calls.append(call)
             started = time.perf_counter()
-            response = client.messages.create(
-                model=model, max_tokens=MAX_TOKENS, system=SYSTEM_PROMPT,
-                tools=tools.TOOL_SPECS, messages=messages,
-            )
-            seconds += time.perf_counter() - started
+            try:
+                response = client.messages.create(**{**request, "messages": messages})
+            except Exception as exc:
+                call.update(input_tokens=0, output_tokens=0,
+                            latency_seconds=round(time.perf_counter() - started, 3),
+                            cost_usd=0.0, prices_per_mtok=settings.prices_for(model, prices),
+                            stop_reason=None, api_request_id=getattr(exc, "request_id", None),
+                            error=f"{type(exc).__name__}: {exc}", request=request, response=None)
+                raise
+            latency = time.perf_counter() - started
+            seconds += latency
             in_tok += response.usage.input_tokens
             out_tok += response.usage.output_tokens
+            call.update(input_tokens=response.usage.input_tokens, output_tokens=response.usage.output_tokens,
+                        latency_seconds=round(latency, 3),
+                        cost_usd=settings.cost(model, response.usage.input_tokens,
+                                               response.usage.output_tokens, prices),
+                        prices_per_mtok=settings.prices_for(model, prices),
+                        stop_reason=response.stop_reason, api_request_id=response._request_id,
+                        error=None, request=request, response=response.to_dict())
 
             if response.stop_reason == "refusal":
                 raise RuntimeError("Claude declined this request.")
@@ -169,9 +229,12 @@ def handle_email(email_text: str, include_approved: bool = True, model: str = MO
         draft = guardrail.check_draft(draft, as_of, include_approved)
 
     output = draft if draft is not None else {"error": error}
-    write_log(email_text, output, model, in_tok, out_tok, seconds)
+    log_line, log_timestamp = write_log(email_text, output, model, in_tok, out_tok, seconds)
+    write_calls(calls, log_line, log_timestamp)
     return {"draft": draft, "error": error, "trace": trace, "as_of": tools.fmt_time(as_of),
-            "model": model, "input_tokens": in_tok, "output_tokens": out_tok, "seconds": round(seconds, 2)}
+            "model": model, "input_tokens": in_tok, "output_tokens": out_tok, "seconds": round(seconds, 2),
+            "request_id": request_id, "log_line": log_line, "log_timestamp": log_timestamp,
+            "calls": len(calls)}
 
 
 def _build_draft(ctx: tools.Context, args: dict) -> tuple[dict | None, str | None]:
