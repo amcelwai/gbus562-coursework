@@ -100,10 +100,40 @@ def draft(email: email_service.Email, batch: bool = False, trigger: str | None =
         last_error=None, error_kind=None, handled_at=None)
 
 
+def sender_kind(email: email_service.Email) -> tuple[str, list[dict]]:
+    """Who sent this email, judged only by the From address.
+
+    ("client", [client])     the address is a client's address on file
+    ("unknown", [clients])   not a client's address, but the name matches a client:
+                             possibly someone pretending to be them
+    ("new", [])              not a client and no name match: a new customer
+    """
+    client = tools.client_by_email(email.from_email)
+    if client:
+        return "client", [client]
+    possible = {c["id"]: c for text in (email.from_name, email.from_email) if text
+                for c in tools.possible_clients(text)}
+    return ("unknown", list(possible.values())) if possible else ("new", [])
+
+
+def display_name(email: email_service.Email) -> str:
+    """The client's name on file when the From address is theirs; otherwise the name as typed in the email.
+    (A name-only match never borrows a client's name: that sender is unverified.)"""
+    client = tools.client_by_email(email.from_email)
+    return client["name"] if client else (email.from_name or email.from_email)
+
+
+def sender_label(email: email_service.Email) -> str | None:
+    """'New customer', 'Unknown sender: might be Maya Torres', or None for a known client."""
+    kind, who = sender_kind(email)
+    if kind == "unknown":
+        return "Unknown sender: might be " + " or ".join(c["name"] for c in who)
+    return "New customer" if kind == "new" else None
+
+
 def is_new_customer(email: email_service.Email) -> bool:
-    """The sender isn't in clients.json (matched by email address)."""
-    sender = email.from_email.strip().lower()
-    return not any((c.get("email") or "").strip().lower() == sender for c in tools.CLIENTS)
+    """The sender isn't in clients.json and doesn't look like any client."""
+    return sender_kind(email)[0] == "new"
 
 
 def mark_handled(email_id: str, handled: bool = True) -> dict:

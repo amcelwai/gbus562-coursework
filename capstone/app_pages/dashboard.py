@@ -151,7 +151,7 @@ with st.container(horizontal=True, key="dash-kpis"):
                        f"(${biz.fees:,.0f} {cur.label}). {prev.label.capitalize()}: ${biz_prev.revenue:,.0f}.")
     with st.container(border=True, key="stat-hours", height="stretch"):
         diff = round((biz.utilization - biz_prev.utilization) * 100)
-        st.metric("Hours booked", f"{biz.utilization:.0%}", vs(diff, f"{abs(diff)} pts"), **tone(diff),
+        st.metric("Hours booked", f"{biz.utilization:.0%}", vs(diff, f"{abs(diff)} pt{"s" if abs(diff) != 1 else ""}"), **tone(diff),
                   help=f"{biz.booked_hours:.0f} of {biz.open_hours:.0f} working hours {cur.label} are booked "
                        "(working hours come from the gym schedule; Monday off).")
     with st.container(border=True, key="stat-pending", height="stretch"):
@@ -170,15 +170,16 @@ st.caption(f"Changes are compared with {prev.label}.")
 # ------------------------------------------------------------------ needs attention + today
 
 ICONS = {"error": ":material/error:", "warning": ":material/warning:", "info": ":material/info:",
-         "customer": ":material/person_add:", "reply": ":material/mark_email_unread:"}
+         "customer": ":material/person_add:", "reply": ":material/mark_email_unread:",
+         "unknown": ":material/gpp_maybe:"}
 SHOWN = 8           # items listed in Needs attention
-COLORS = {"error": "red", "person": "blue", "warning": "orange", "info": "gray"}
+COLORS = {"error": "red", "suspect": "orange", "person": "blue", "warning": "orange", "info": "gray"}
 
 
 def mark_handled(email_id: str, name: str) -> None:
     approvals.mark_handled(email_id)
     ui.mark_seen()
-    st.toast(f"Marked {name}'s email as handled.", icon=":material/task_alt:")
+    st.toast(f"Marked the email from {name} as handled.", icon=":material/task_alt:")
 
 left, right = st.columns([3, 2], gap="medium")
 
@@ -202,11 +203,12 @@ with left:
                         if a.kind == "new":
                             st.button("Draft", key=f"att-go-{i}", type="tertiary", icon=":material/chevron_right:",
                                       on_click=go_approvals, kwargs={"filter_": "New"})
-                        elif a.kind in ("customer", "reply"):
+                        elif a.kind in ("customer", "reply", "unknown"):
                             st.button("Open", key=f"att-go-{i}", type="tertiary", icon=":material/chevron_right:",
                                       on_click=go_approvals, kwargs={"email_id": a.email_id})
                             st.button("Handled", key=f"att-done-{i}", type="tertiary", icon=":material/check:",
-                                      on_click=mark_handled, args=(a.email_id, a.title.split(": ", 1)[-1]),
+                                      on_click=mark_handled,
+                                      args=(a.email_id, approvals.display_name(email_service.get_email(a.email_id))),
                                       help="You've replied or dealt with it yourself. Clears it from this list.")
                         elif a.email_id:
                             st.button("Redraft" if a.kind == "clash" else "Open", key=f"att-go-{i}",

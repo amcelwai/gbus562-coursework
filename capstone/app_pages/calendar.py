@@ -227,8 +227,15 @@ for s in shown:
 
 in_range = [s for s in shown if view != "Month" or tools.parse_time(s["start"]).month == anchor.month]
 booked = [s for s in in_range if s["status"] != "cancelled"]
+# Count cancellations even when they're hidden, so the summary stays true.
+n_cancelled = sum(
+    1 for s in all_sessions
+    if s["status"] == "cancelled" and s["gym"] in (gyms or [])
+    and days[0] <= tools.parse_time(s["start"]).date() <= days[-1]
+    and (view != "Month" or tools.parse_time(s["start"]).month == anchor.month))
 st.caption(f"{len(booked)} booked session{'s' * (len(booked) != 1)} · "
-           f"${len(booked) * tools.SESSION_PRICE:,} · {len(in_range) - len(booked)} cancelled")
+           f"${len(booked) * tools.SESSION_PRICE:,} · {n_cancelled} cancelled"
+           + (" (hidden)" if n_cancelled and not show_cancelled else ""))
 
 if not gyms:
     st.info("Pick at least one gym to see sessions.", icon=":material/filter_alt:")

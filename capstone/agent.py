@@ -84,6 +84,14 @@ def parse_sent(email_text: str) -> datetime:
     raise ValueError(f"Couldn't read the Sent time {raw!r}. Use e.g. 'Wednesday, December 2, 2026 10:00 AM'.")
 
 
+def parse_from(email_text: str) -> tuple[str, str | None]:
+    """The email's From: line as (display name, lower-cased address). Missing parts come back empty/None."""
+    match = re.search(r"^\s*From:\s*(.+?)\s*$", email_text, re.IGNORECASE | re.MULTILINE)
+    raw = match.group(1) if match else ""
+    name = re.sub(r"<[^>]*>", "", raw).strip().strip('"') or ""
+    return name, tools.email_address(raw)
+
+
 def date_reference(as_of: datetime, days: int = 14) -> str:
     return "; ".join((as_of + timedelta(days=i)).strftime("%a %b %-d") +
                      (" (today)" if i == 0 else "") for i in range(days + 1))
@@ -146,7 +154,8 @@ def handle_email(email_text: str, include_approved: bool = True, model: str = MO
     if client is None:
         client = anthropic.Anthropic(api_key=load_api_key())
 
-    ctx = tools.Context(as_of=as_of, include_approved=include_approved)
+    sender_name, sender_email = parse_from(email_text)
+    ctx = tools.Context(as_of=as_of, include_approved=include_approved, sender_email=sender_email)
     sent_label = as_of.strftime("%A, %B %-d, %Y at %-I:%M %p")
     messages = [{"role": "user", "content": user_message(email_text, sent_label, date_reference(as_of))}]
     trace: list[dict] = []
@@ -227,6 +236,8 @@ def handle_email(email_text: str, include_approved: bool = True, model: str = MO
     # before the draft is logged, returned, shown or approved.
     if draft is not None:
         draft = guardrail.check_draft(draft, as_of, include_approved)
+        # Sender guardrail (code): an address that isn't a client's is always not_booking.
+        draft = guardrail.check_sender(draft, sender_name, sender_email)
 
     output = draft if draft is not None else {"error": error}
     log_line, log_timestamp = write_log(email_text, output, model, in_tok, out_tok, seconds)

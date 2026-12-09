@@ -19,7 +19,7 @@ then explains why and offers open times.
 - An email can hold more than one request. Handle each one and put every change in the same draft.
 
 ## How to work
-1. find_client with the sender's email address.
+1. find_client with the sender's email address. Only an exact address match is an existing client. If it returns no matches (even with possible_matches by name), the sender is unknown: don't propose any change, submit not_booking, and name any possible match in the note so Andrew can check.
 2. get_recent_sessions to see their last 2-3 sessions (for the focus) and their upcoming \
 sessions (session_ids for moves and cancellations).
 3. Work out the exact date(s) from the email and the Sent time you're given. "Tonight" and \

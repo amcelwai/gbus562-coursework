@@ -188,8 +188,9 @@ def timeline(sessions: list[dict], today: date) -> list[dict]:
 
 @dataclass
 class Attention:
-    kind: str          # blocked, failed, clash, customer, reply, hours, new
-    severity: str      # error, person (someone waiting on you), warning, info
+    kind: str          # blocked, failed, clash, unknown, customer, reply, hours, new
+    severity: str      # error, suspect (may be posing as a client), person (someone waiting on you),
+                       # warning, info
     title: str
     detail: str
     email_id: str | None = None
@@ -204,26 +205,33 @@ def attention(sessions: list[dict], records: dict, emails: list, now: datetime) 
         status = approvals.status_of(rec)
         if status == "new":
             if rec and rec.get("last_error"):
-                items.append(Attention("failed", "error", f"Draft failed: {e.from_name}",
+                items.append(Attention("failed", "error", f"Draft failed: {approvals.display_name(e)}",
                                        e.subject, email_id=e.id))
             else:
                 new_count += 1
         elif status == "not_booking" and not rec.get("handled_at"):
             reason = rec.get("reason") or e.subject
-            if approvals.is_new_customer(e):
-                items.append(Attention("customer", "person", f"New customer: {e.from_name}", reason,
+            kind, who = approvals.sender_kind(e)
+            if kind == "unknown":
+                names = " or ".join(c["name"] for c in who)
+                items.append(Attention("unknown", "suspect", f"Unknown sender: might be {names}",
+                                       reason if e.from_email.lower() in reason.lower() else
+                                       f"From {e.from_email}, which isn't their address on file. {reason}",
+                                       email_id=e.id))
+            elif kind == "new":
+                items.append(Attention("customer", "person", f"New customer: {approvals.display_name(e)}", reason,
                                        email_id=e.id))
             else:
-                items.append(Attention("reply", "person", f"Needs your reply: {e.from_name}", reason,
+                items.append(Attention("reply", "person", f"Needs your reply: {approvals.display_name(e)}", reason,
                                        email_id=e.id))
         elif status == "pending":
             if rec.get("blocked"):
-                items.append(Attention("blocked", "error", f"Guardrail blocked: {e.from_name}",
+                items.append(Attention("blocked", "error", f"Guardrail blocked: {approvals.display_name(e)}",
                                        "Write the reply yourself or reject it.", email_id=e.id))
                 continue
             check = approvals.recheck(rec, rec.get("changes", []))
             if check.errors:
-                items.append(Attention("clash", "error", f"Draft no longer fits: {e.from_name}",
+                items.append(Attention("clash", "error", f"Draft no longer fits: {approvals.display_name(e)}",
                                        check.errors[0], email_id=e.id))
     for s in sorted(booked(sessions), key=lambda s: s["start"]):
         start = tools.parse_time(s["start"])
@@ -236,7 +244,7 @@ def attention(sessions: list[dict], records: dict, emails: list, now: datetime) 
     if new_count:
         items.append(Attention("new", "info", f"{new_count} new email{'s' * (new_count != 1)} to draft",
                                "Drafting calls Claude for each one."))
-    order = {"error": 0, "person": 1, "warning": 2, "info": 3}
+    order = {"error": 0, "suspect": 1, "person": 2, "warning": 3, "info": 4}
     return sorted(items, key=lambda a: order[a.severity])
 
 
@@ -297,7 +305,7 @@ def daily_spend(calls: list[dict], prefs: dict, today: date, days: int = 14) -> 
 
 def recent_activity(sessions: list[dict], records: dict, emails: list, n: int = 6) -> list[dict]:
     """The latest things that happened, newest first: sent replies, drafts, rejections, manual edits."""
-    names = {e.id: e.from_name for e in emails}
+    names = {e.id: approvals.display_name(e) for e in emails}
     events = []
     for m in email_service.list_sent():
         events.append({"at": m["sent_at"], "icon": ":material/send:",

@@ -130,14 +130,14 @@ def approve_all_dialog(ids: list[str]) -> None:
             changes = records[eid].get("changes", [])
             what = " · ".join(f"{c['action'].title()} {tools.nice_time(tools.parse_time(c['start']))}"
                               for c in changes) or "Reply only"
-            st.markdown(f"- **{ui.md_escape(e.from_name)}** · {ui.md_escape(e.subject)}: {what}")
+            st.markdown(f"- **{ui.md_escape(approvals.display_name(e))}** · {ui.md_escape(e.subject)}: {what}")
     else:
         st.info("None of the pending drafts can be sent without your review.", icon=":material/info:")
     if skip:
         st.markdown("**Left for you to review**")
         for eid, reason in skip.items():
             e = email_service.get_email(eid)
-            st.markdown(f"- **{ui.md_escape(e.from_name)}** · {ui.md_escape(e.subject)}: "
+            st.markdown(f"- **{ui.md_escape(approvals.display_name(e))}** · {ui.md_escape(e.subject)}: "
                         f":red[{ui.md_escape(reason)}]")
     with st.container(horizontal=True):
         go = st.button(f"Approve & send {n}", type="primary", icon=":material/done_all:",
@@ -147,8 +147,9 @@ def approve_all_dialog(ids: list[str]) -> None:
     if go:
         with st.spinner("Sending…"):
             sent, skipped = approvals.approve_all(ready)
+        left = len(skipped) + len(skip)   # failed at send time + set aside in the preview
         done(f"Approved and sent {len(sent)}." +
-             (f" {len(skipped)} left pending for you to review." if skipped or skip else ""))
+             (f" {left} left pending for you to review." if left else ""))
 
 
 @st.dialog("Simulate incoming email", width="medium")
@@ -224,6 +225,22 @@ def change_fields(ch: dict, email_key: str, i: int, editing: bool) -> dict:
     return ch
 
 
+def reply_mismatch(rec: dict, reply: str, edited_changes: list[dict]) -> list[str]:
+    """Warn when a booking's time or gym was edited but the reply is still Claude's text,
+    so the client would be told the old time or gym."""
+    if reply.strip() != (rec.get("reply") or "").strip():
+        return []    # you edited the reply too
+    out = []
+    for before, after in zip(rec.get("changes", []), edited_changes):
+        if after["action"] == "cancel" or (before["start"], before["gym"]) == (after["start"], after["gym"]):
+            continue
+        was = f"{tools.nice_time(tools.parse_time(before['start']))} at {ui.gym_label(before['gym'])}"
+        now = f"{tools.nice_time(tools.parse_time(after['start']))} at {ui.gym_label(after['gym'])}"
+        out.append(f"You changed {after['client_name']}'s booking from {was} to {now}, but the reply "
+                   f"hasn't been edited, so it may still say {was}. Update the reply to match.")
+    return out
+
+
 def pending_panel(e: email_service.Email, rec: dict) -> None:
     result = rec["result"]
     note = result["draft"].get("note_for_andrew", "")
@@ -240,7 +257,9 @@ def pending_panel(e: email_service.Email, rec: dict) -> None:
                 title="Redrafted with an alternate", icon=":material/autorenew:")
         with st.expander(f"Earlier draft{'s' * (len(history) != 1)} ({len(history)})"):
             for h in reversed(history):
-                st.caption(f"Drafted {h['drafted_at'] or 'earlier'} · replaced {h['replaced_at']}")
+                stamp = lambda iso: datetime.fromisoformat(iso).strftime("%b %-d at %-I:%M %p")
+                st.caption(f"Drafted {stamp(h['drafted_at']) if h.get('drafted_at') else 'earlier'} · "
+                           f"replaced {stamp(h['replaced_at'])}")
                 st.text(h["reply"])
     if rec.get("blocked"):
         st.error(f"{note}\n\nWrite a reply yourself and use Edit then send, or reject it.",
@@ -258,6 +277,7 @@ def pending_panel(e: email_service.Email, rec: dict) -> None:
     edited_changes = [change_fields(ch, e.id, i, editing) for i, ch in enumerate(changes)]
 
     check = approvals.recheck(rec, edited_changes)
+    mismatch = reply_mismatch(rec, reply, edited_changes)
     if check.errors:
         st.error("\n".join(f"- {x}" for x in check.errors), title="Not available any more",
                  icon=":material/event_busy:")
@@ -276,12 +296,13 @@ def pending_panel(e: email_service.Email, rec: dict) -> None:
             done("New draft ready." if approvals.status_of(new) == "pending" else
                  "Redrafted: Claude flagged it as not a booking.")
     confirm = False
-    if check.warnings:
-        st.warning("\n".join(f"- {x}" for x in check.warnings), title="Check these before sending",
+    warnings = check.warnings + mismatch
+    if warnings:
+        st.warning("\n".join(f"- {x}" for x in warnings), title="Check these before sending",
                    icon=":material/schedule:")
         confirm = st.checkbox("Send anyway", key=f"confirm-{e.id}-{rev}")
 
-    can_send = check.ok and bool(reply.strip()) and (confirm or not check.warnings)
+    can_send = check.ok and bool(reply.strip()) and (confirm or not warnings)
     with st.container(horizontal=True):
         if editing:
             send = st.button("Send edited", type="primary", icon=":material/send:", disabled=not can_send,
@@ -307,7 +328,7 @@ def pending_panel(e: email_service.Email, rec: dict) -> None:
             st.session_state.pop(edit_key, None)
             what = f" and saved {len(edited_changes)} calendar change{'s' * (len(edited_changes) != 1)}" \
                 if edited_changes else ""
-            done(f"Reply to {e.from_name} moved to Sent{what}.")
+            done(f"Reply to {approvals.display_name(e)} moved to Sent{what}.")
 
     with st.expander("What Claude looked up"):
         for step in result.get("trace", []):
@@ -357,9 +378,14 @@ def detail(e: email_service.Email, rec: dict | None) -> None:
                 run_draft(e)
             st.caption("Drafting calls Claude (it costs money) and adds a line to the run log.")
         elif status == "not_booking":
-            who = "New customer" if approvals.is_new_customer(e) else "Not a booking"
-            st.warning(rec.get("reason") or "Not a booking request.", title=f"{who}: handle yourself",
-                       icon=":material/person_add:" if who == "New customer" else ":material/flag:")
+            kind, _ = approvals.sender_kind(e)
+            title = {"unknown": approvals.sender_label(e), "new": "New customer: handle yourself"}.get(
+                kind, "Not a booking: handle yourself")
+            icon = {"unknown": ":material/gpp_maybe:", "new": ":material/person_add:"}.get(kind, ":material/flag:")
+            st.warning(rec.get("reason") or "Not a booking request.", title=title, icon=icon)
+            if kind == "unknown":
+                st.caption(f"This came from {e.from_email}, not the address on file. Check with the client at "
+                           "their usual address before changing anything.")
             st.caption("No reply was drafted. Reply from your own email, then mark it as handled.")
             if rec.get("handled_at"):
                 when = datetime.fromisoformat(rec["handled_at"]).strftime("%b %-d at %-I:%M %p")
@@ -370,7 +396,7 @@ def detail(e: email_service.Email, rec: dict | None) -> None:
                         done("Moved back to your to-do list.")
             elif st.button("Mark as handled", type="primary", icon=":material/task_alt:", key=f"handle-{e.id}"):
                 approvals.mark_handled(e.id)
-                done(f"Marked {e.from_name}'s email as handled.")
+                done(f"Marked {approvals.display_name(e)}'s email as handled.")
         elif status == "pending":
             pending_panel(e, rec)
         elif status in ("approved", "edited_sent"):
@@ -460,13 +486,13 @@ with left:
                 st.space("stretch")
                 st.button("Open", icon=":material/chevron_right:", type="tertiary", key=f"open-{e.id}",
                           on_click=select, args=(e.id,))
-            st.markdown(f"**{ui.md_escape(e.from_name)}** · {ui.md_escape(e.subject)}")
+            st.markdown(f"**{ui.md_escape(approvals.display_name(e))}** · {ui.md_escape(e.subject)}")
             st.caption(sent_label(e))
             if status == "not_booking" and rec.get("reason"):
                 st.caption(rec["reason"])
             if status == "not_booking":
                 st.caption(":green[:material/check: Handled]" if rec.get("handled_at") else
-                           ("New customer · to do" if approvals.is_new_customer(e) else "To do"))
+                           (f"{approvals.sender_label(e)} · to do" if approvals.sender_label(e) else "To do"))
             if status == "new" and rec.get("last_error"):
                 st.caption(":red[Last draft failed. Open it to try again.]")
 

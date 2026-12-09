@@ -135,6 +135,7 @@ class Context:
     as_of: datetime
     include_approved: bool = True
     proposals: list[dict] = field(default_factory=list)
+    sender_email: str | None = None     # the email's From address; only this client's calendar can change
 
     def sessions(self) -> list[dict]:
         """The calendar plus changes already proposed in this run (so two
@@ -147,20 +148,51 @@ class Context:
 
 # ---------------------------------------------------------------- tools
 
-def find_client(ctx: Context, name_or_email: str) -> dict:
-    query = name_or_email.strip().lower()
-    matches = [c for c in CLIENTS if c["email"].lower() == query]
+EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+
+
+def email_address(text: str | None) -> str | None:
+    """The bare address from 'Name <a@b.com>' or 'a@b.com', lower-cased (None if there isn't one)."""
+    found = EMAIL_RE.search(text or "")
+    return found.group(0).lower() if found else None
+
+
+def client_by_email(address: str | None) -> dict | None:
+    """The client whose address on file is exactly this one. The only way to count as a known client."""
+    address = email_address(address)
+    return next((c for c in CLIENTS if c["email"].lower() == address), None) if address else None
+
+
+def possible_clients(text: str) -> list[dict]:
+    """Clients whose name matches words in `text` (a name, or an address like maya.t@x.com).
+    A hint for Andrew only: a name match never makes someone a known client."""
+    query = text.strip().lower()
+    if not query:
+        return []
+    matches = [c for c in CLIENTS if query in c["name"].lower()]
     if not matches:
-        # Pull an address out of "Name <email>" if one was passed.
-        found = re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", query)
-        if found:
-            matches = [c for c in CLIENTS if c["email"].lower() == found.group(0)]
-    if not matches:
-        matches = [c for c in CLIENTS if query and query in c["name"].lower()]
-    if not matches:
-        words = [w for w in re.split(r"\W+", query) if len(w) > 2]
+        local = query.split("@")[0] if "@" in query and " " not in query else query
+        words = [w for w in re.split(r"[^a-z]+", local) if len(w) > 2]
         matches = [c for c in CLIENTS if any(w in c["name"].lower().split() for w in words)]
-    return {"matches": matches, "note": "" if matches else "No existing client matches. This may be a new person."}
+    return matches
+
+
+def find_client(ctx: Context, name_or_email: str) -> dict:
+    """Only an exact match on the email address counts as an existing client.
+    Name matches come back separately as possible_matches for Andrew to check."""
+    client = client_by_email(name_or_email)
+    if client:
+        return {"matches": [client], "possible_matches": [], "note": ""}
+    possible = [{"id": c["id"], "name": c["name"], "email_on_file": c["email"]}
+                for c in possible_clients(name_or_email)]
+    if possible:
+        names = ", ".join(f"{c['name']} ({c['email_on_file']})" for c in possible)
+        note = (f"No client has this email address, so this is NOT a known client. Possible match by name: "
+                f"{names}. Unverified: don't propose any change; submit not_booking and name the possible "
+                "match in the note so Andrew can check.")
+    else:
+        note = "No existing client matches. This may be a new person."
+    return {"matches": [], "possible_matches": possible, "note": note}
 
 
 def get_recent_sessions(ctx: Context, client_id: str, n: int = 3) -> dict:
@@ -260,6 +292,13 @@ def propose_change(ctx: Context, action: str, client_id: str, session_id: str | 
     client = client_by_id(client_id)
     if not client:
         raise ValueError(f"No client with id {client_id}")
+    # Enforced in code, not just the prompt: only the client's own address can change their calendar.
+    sender = email_address(ctx.sender_email)
+    if sender != client["email"].lower():
+        raise ValueError(
+            f"Refused: the email was sent from {sender or 'an unknown address'}, which isn't "
+            f"{client['name']}'s address on file. No change can be made for {client['name']} from this "
+            "email. Submit not_booking and tell Andrew who it might be.")
     change = {"change_id": f"chg-{len(ctx.proposals) + 1}", "action": action,
               "client_id": client_id, "client_name": client["name"], "fee": 0, "fee_reason": ""}
 
@@ -345,8 +384,10 @@ GYM_ENUM = list(GYM_INFO["gyms"])
 TOOL_SPECS = [
     {
         "name": "find_client",
-        "description": "Look up a client by email address or name. Returns their id, home gym, goals and notes "
-                       "(including injuries). Returns no matches for someone who isn't a client yet.",
+        "description": "Look up a client by the sender's email address. Only an exact address match is an "
+                       "existing client (returned in matches, with id, home gym, goals and notes including "
+                       "injuries). A name-only match comes back in possible_matches: it is unverified, so treat "
+                       "the sender as unknown and don't propose changes.",
         "input_schema": {"type": "object", "properties": {
             "name_or_email": {"type": "string", "description": "The sender's email address (best) or name."}},
             "required": ["name_or_email"]},
@@ -386,7 +427,8 @@ TOOL_SPECS = [
         "description": "Draft one calendar change for Andrew to approve (nothing is saved). action=add needs "
                        "client_id, gym, start, focus. action=move needs client_id, session_id, start (gym optional, "
                        "defaults to the same gym), focus. action=cancel needs client_id, session_id. Re-checks the "
-                       "rules and works out any late fee from the Sent time. Returns a change_id and the fee to "
+                       "rules and works out any late fee from the Sent time. Refuses any change for a client "
+                       "unless the email came from that client's address on file. Returns a change_id and the fee to "
                        "mention in the reply, or an error if the change breaks a rule.",
         "input_schema": {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["add", "move", "cancel"]},

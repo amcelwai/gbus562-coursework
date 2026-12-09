@@ -5,6 +5,10 @@ is logged, returned, shown or approved. It re-checks every proposed add or move
 with tools.check_availability (hours with Monday off, 12-hour notice from the
 email's Sent time, overlaps, and travel buffers between gyms). If any change
 fails, the reply and changes are dropped and the draft is marked "blocked".
+
+check_sender runs after it: if the From address isn't a client's address on file,
+the draft becomes not_booking (no reply, no changes) with a note naming who it
+might be, whatever Claude decided.
 """
 
 from __future__ import annotations
@@ -69,3 +73,25 @@ def check_draft(draft: dict, as_of: datetime, include_approved: bool = True) -> 
     if problems:
         return _blocked("Guardrail blocked: " + "; ".join(problems) + ". Needs Andrew.")
     return draft
+
+
+def check_sender(draft: dict, sender_name: str, sender_email: str | None) -> dict:
+    """Unknown sender -> not_booking, with a note naming any client it might be."""
+    if tools.client_by_email(sender_email):
+        return draft
+    possible = {c["id"]: c for text in (sender_name, sender_email or "") if text
+                for c in tools.possible_clients(text)}.values()
+    if not possible and draft.get("category") == "not_booking":
+        return draft                       # e.g. a genuine new-client inquiry: Claude's note stands
+    who = f"{sender_name} <{sender_email}>" if sender_name and sender_email else (sender_email or sender_name
+                                                                                    or "an unknown sender")
+    note = f"Sent from {who}, which isn't a client's address on file."
+    if possible:
+        note += " It might be " + " or ".join(f"{c['name']} ({c['email']})" for c in possible) + \
+                ": check with them at that address before changing anything."
+    if draft.get("category") != "not_booking":
+        note += " Claude's draft was dropped and no calendar change was proposed."
+    earlier = (draft.get("note_for_andrew") or "").strip()
+    if earlier and draft.get("category") == "not_booking":
+        note += f" Claude's note: {earlier}"
+    return {"category": "not_booking", "reply": "", "changes": [], "note_for_andrew": note}
