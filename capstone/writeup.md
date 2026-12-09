@@ -13,9 +13,9 @@ Who uses it: Me, Andrew McElwain, a part-time personal trainer with 15 clients a
 Problem: Each booking email takes me 5 to 10 minutes to read, check against my calendar and answer, which adds up to 3 to 6 hours a week, and missed emails, double bookings, and wrong gyms or times in my calendar have cost me clients and reviews.
 Model: claude-sonnet-5
 Prices used: $2.00 per million input tokens and $10.00 per million output tokens
-Cost per run: $0.0398 (average of 322 claude-sonnet-5 runs in capstone/runs/log.jsonl, from cost.py)
+Cost per run: $0.0400 (average of 349 claude-sonnet-5 runs in capstone/runs/log.jsonl, from cost.py)
 Monthly volume: 150
-Monthly cost: $5.97 ($0.0398 × 150)
+Monthly cost: $6.00 ($0.0400 × 150)
 
 ## Example Run
 
