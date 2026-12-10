@@ -8,7 +8,7 @@ All clients, gyms, sessions and emails in this project are made up.
 
 ## Demo
 
-Demo video: [LINK]
+Demo video: https://www.youtube.com/watch?v=hhYYLo0WS7M
 
 ![How the booking assistant works](diagram.svg)
 
